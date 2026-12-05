@@ -7,14 +7,23 @@ Storage backend là source of truth của self-hosted registry. Mất hoặc là
 
 ## Mô hình dữ liệu
 
-```text
-repository links / tags
-          │
-          ▼
-manifest hoặc image index
-  ├── config blob
-  ├── layer blobs
-  └── attestation/related manifests
+```d2 title="Mô hình dữ liệu trong Registry storage"
+direction: down
+
+links: "repository links / tags"
+man: "manifest hoặc image index"
+
+blobs: "Nội dung lưu trữ" {
+  direction: right
+  cfg: config blob {shape: cylinder}
+  lb: layer blobs {shape: cylinder}
+  att: "attestation /\nrelated manifests"
+}
+
+links -> man
+man -> blobs.cfg
+man -> blobs.lb
+man -> blobs.att
 ```
 
 Blob được định danh theo digest và có thể được nhiều manifest tham chiếu. Xóa một tag không nhất thiết xóa manifest; xóa manifest không lập tức giải phóng blob; garbage collection chỉ xóa blob không còn được mark là reachable.
@@ -94,14 +103,21 @@ Thiết kế object storage phải xét:
 
 ## HA requirements
 
-```mermaid
-flowchart LR
-    L[Load balancer] --> R1[Registry 1]
-    L --> R2[Registry 2]
-    R1 --> S[(Shared storage)]
-    R2 --> S
-    R1 --> C[(Shared cache nếu dùng)]
-    R2 --> C
+```d2 title="Yêu cầu shared storage cho Registry chạy HA"
+direction: right
+
+lb: Load balancer
+r1: Registry 1
+r2: Registry 2
+storage: Shared storage {shape: cylinder}
+cache: "Shared cache\n(nếu dùng)" {shape: cylinder}
+
+lb -> r1
+lb -> r2
+r1 -> storage
+r2 -> storage
+r1 -> cache
+r2 -> cache
 ```
 
 Mọi replica phải chia sẻ:

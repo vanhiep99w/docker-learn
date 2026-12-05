@@ -5,14 +5,22 @@ description: "Quét image theo digest và SBOM, phân tích CVE theo fixability,
 
 Vulnerability scanner inventory package/binary trong image, đối chiếu version với advisory database rồi báo lỗ hổng đã biết. Kết quả là snapshot của **artifact + database + scanner version** tại thời điểm phân tích, không phải chứng nhận image an toàn.
 
-```mermaid
-flowchart LR
-    I[Image digest] --> S[SBOM / package inventory]
-    D[CVE + vendor advisories] --> V[Scanner]
-    S --> V
-    V --> T[Triage + policy]
-    T -->|pass| P[Promote/deploy same digest]
-    T -->|fail| F[Patch/rebuild]
+```d2 title="Quy trình quét lỗ hổng image dựa trên SBOM và policy"
+direction: right
+
+digest: Image digest
+sbom: "SBOM / package\ninventory"
+advisories: "CVE + vendor\nadvisories"
+scanner: Scanner
+triage: "Triage + policy"
+promote: "Promote / deploy\nsame digest"
+patch: "Patch / rebuild"
+
+digest -> sbom -> scanner
+advisories -> scanner
+scanner -> triage
+triage -> promote: pass
+triage -> patch: fail
 ```
 
 ## Scanner thấy và không thấy gì
@@ -31,8 +39,15 @@ Kết hợp SAST, dependency review, secret scanning, provenance/signature verif
 
 Workflow không an toàn:
 
-```text
-scan source/tag -> rebuild -> push cùng tag -> deploy tag
+```d2 title="Anti-pattern: scan trước rồi rebuild và đẩy đè tag làm mất tính nhất quán"
+direction: right
+
+s1: "scan source / tag"
+s2: rebuild
+s3: push cùng tag
+s4: deploy tag
+
+s1 -> s2 -> s3 -> s4
 ```
 
 Artifact được deploy có thể khác artifact đã scan. Workflow đúng:

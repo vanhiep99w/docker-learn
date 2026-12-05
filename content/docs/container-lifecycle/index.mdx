@@ -16,21 +16,40 @@ Vì vậy, cần tách hai câu hỏi:
 
 Sơ đồ sau tập trung vào các state thường gặp trên một Docker Engine độc lập. Một command có thể thất bại trước khi đạt state đích, nên luôn kiểm tra state thực tế thay vì suy luận từ command vừa chạy.
 
-```mermaid
-stateDiagram-v2
-    [*] --> Created: docker create
-    [*] --> Running: docker run
-    Created --> Running: docker start
-    Running --> Paused: docker pause
-    Paused --> Running: docker unpause
-    Running --> Exited: process exits / stop / kill
-    Running --> Restarting: restart policy
-    Restarting --> Running: start succeeds
-    Restarting --> Exited: retry stops
-    Exited --> Running: docker start / restart
-    Created --> Removed: docker rm
-    Exited --> Removed: docker rm
-    Removed --> [*]
+```d2 title="State machine vòng đời container"
+direction: down
+
+init: "" {
+  shape: circle
+  width: 18
+  height: 18
+}
+created: Created {style.border-radius: 8}
+running: Running {style.border-radius: 8}
+paused: Paused {style.border-radius: 8}
+restarting: Restarting {style.border-radius: 8}
+exited: Exited {style.border-radius: 8}
+removed: Removed {style.border-radius: 8}
+done: "" {
+  shape: circle
+  width: 18
+  height: 18
+  style.double-border: true
+}
+
+init -> created: docker create
+init -> running: docker run
+created -> running: docker start
+running -> paused: docker pause
+paused -> running: docker unpause
+running -> exited: "process exits / stop / kill"
+running -> restarting: restart policy
+restarting -> running: start succeeds
+restarting -> exited: retry stops
+exited -> running: "docker start / restart"
+created -> removed: docker rm
+exited -> removed: docker rm
+removed -> done
 ```
 
 `removing` và `dead` là các state phụ có thể xuất hiện trong lúc xóa hoặc khi daemon không hoàn tất cleanup. Chúng thường là tín hiệu để thu thập `docker inspect`, `docker events` và daemon logs, không phải state vận hành bình thường.
@@ -80,8 +99,16 @@ Một container có ID ổn định từ `create` đến `rm`. Mỗi lần `star
 
 Container có healthcheck mang thêm health status:
 
-```text
-starting → healthy ↔ unhealthy
+```d2 title="Trục trạng thái sức khỏe (health status) của container"
+direction: right
+
+starting: starting {style.border-radius: 8}
+healthy: healthy {style.border-radius: 8}
+unhealthy: unhealthy {style.border-radius: 8}
+
+starting -> healthy: probe pass
+starting -> unhealthy: vượt retries
+healthy <-> unhealthy: pass / fail liên tiếp
 ```
 
 Health status không thay thế lifecycle state. Một container có thể `running` nhưng `unhealthy`; Docker Engine không tự stop hoặc restart container chỉ vì healthcheck thất bại. Restart policy phản ứng với **process exit**, không phản ứng trực tiếp với `unhealthy`.

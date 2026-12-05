@@ -5,10 +5,15 @@ description: "Hiểu copy-on-write, phạm vi lifecycle, disk usage và lý do w
 
 Khi tạo container, Docker đặt một writable layer mỏng lên trên các image layer chỉ đọc. Process thấy một filesystem hợp nhất, nhưng mọi file được tạo mới, sửa hoặc xóa mà không nằm trên mount đều được ghi vào layer riêng của container đó.
 
-```text
-Container A writable layer  ─┐
-                             ├── cùng dùng image layers chỉ đọc
-Container B writable layer  ─┘
+```d2 title="Nhiều container có writable layer riêng cùng chia sẻ image layers chỉ đọc"
+direction: right
+
+wa: Container A writable layer
+wb: Container B writable layer
+img: "Image layers chỉ đọc\n(dùng chung)"
+
+wa -> img
+wb -> img
 ```
 
 Hai container từ cùng image không nhìn thấy thay đổi trong writable layer của nhau.
@@ -17,17 +22,30 @@ Hai container từ cùng image không nhìn thấy thay đổi trong writable la
 
 Nếu process chỉ đọc file từ image layer, Docker dùng file hiện có. Lần đầu file đó cần sửa, backend thực hiện **copy-up**: copy file lên writable layer rồi sửa bản copy. Xóa file thường được biểu diễn bằng metadata kiểu whiteout để che file ở layer thấp hơn.
 
-```mermaid
-sequenceDiagram
-    participant App as Process
-    participant Upper as Writable layer
-    participant Lower as Image layers
-    App->>Lower: đọc /etc/example.conf
-    Lower-->>App: dữ liệu gốc
-    App->>Upper: sửa /etc/example.conf
-    Upper->>Lower: copy-up lần đầu
-    Lower-->>Upper: bản gốc
-    Upper-->>App: ghi vào bản copy
+```d2 mode=steps title="Cơ chế Copy-on-Write từng bước khi đọc và sửa file"
+direction: right
+
+app: Process trong container
+upper: "Writable layer (upperdir)\n[trống]"
+lower: "Image layers (lowerdir — RO)\n/etc/example.conf (bản gốc)"
+
+steps: {
+  "1 · Đọc từ lower": {
+    app -> lower: "đọc /etc/example.conf"
+    upper: "Writable layer (upperdir)\n[chưa có bản copy]"
+  }
+  "2 · Yêu cầu sửa (copy-up)": {
+    (app -> lower)[0]: null
+    app -> upper: "ghi sửa /etc/example.conf"
+    lower -> upper: "copy-up toàn bộ file lên upper"
+    upper: "Writable layer (upperdir)\n/etc/example.conf (bản copy mới)"
+  }
+  "3 · Đọc/ghi sau copy-up": {
+    (lower -> upper)[0]: null
+    (app -> upper)[0]: "mọi lần đọc/ghi sau dùng bản upper"
+    lower: "Image layers (lowerdir — RO)\n/etc/example.conf (vẫn nguyên vẹn)"
+  }
+}
 ```
 
 Copy-on-write tiết kiệm disk và giúp start container nhanh, nhưng có hệ quả:

@@ -11,36 +11,54 @@ Mục tiêu tối ưu cache không phải “ép mọi step thành `CACHED`”, 
 
 Builder xử lý graph operation bắt đầu từ base image và instruction/input tương ứng. Ở mental model tuần tự đơn giản:
 
-```text
-FROM -> COPY lockfile -> RUN install -> COPY source -> RUN test/build
-                     cache ổn định          thay đổi thường xuyên
+```d2 title="Chuỗi phụ thuộc cache layer trong Dockerfile"
+direction: down
+
+stable: "Cache ổn định" {
+  direction: right
+  from_i: FROM
+  lock: COPY lockfile
+  inst: RUN install
+  from_i -> lock -> inst
+}
+
+frequent: "Thay đổi thường xuyên" {
+  direction: right
+  src: COPY source
+  build: "RUN test / build"
+  src -> build
+}
+
+stable.inst -> frequent.src
 ```
 
 Nếu `COPY lockfile` đổi, cache của bước đó và các bước phụ thuộc phía sau không còn dùng được. Nếu chỉ source đổi sau bước install, dependency layer vẫn có thể được tái sử dụng.
 
-Dockerfile kém hiệu quả:
+So sánh trực tiếp hai cách sắp thứ tự `COPY` và `RUN npm ci`: ở bản ban đầu, bất kỳ file nào trong context thay đổi cũng phá cache của `npm ci`; khi tách manifest ra trước và dùng cache mount, thay đổi mã nguồn không còn ép cài lại toàn bộ dependency:
 
-```dockerfile
-FROM node:24-alpine
-WORKDIR /app
-COPY . .
-RUN npm ci
-RUN npm run build
-```
-
-Bất kỳ file nào trong context được `COPY . .` thay đổi đều có thể làm `npm ci` chạy lại. Tách input dependency:
-
-```dockerfile
-# syntax=docker/dockerfile:1
-FROM node:24-alpine AS build
-WORKDIR /app
-
-COPY package.json package-lock.json ./
-RUN --mount=type=cache,target=/root/.npm \
-    npm ci
-
-COPY . .
-RUN npm run build
+```code-diff
+title: Tách manifest và cache mount để ổn định dependency layer
+language: dockerfile
+view: split
+before:
+  label: Copy toàn bộ context trước
+  code: |-
+    FROM node:24-alpine
+    WORKDIR /app
+    COPY . .
+    RUN npm ci
+    RUN npm run build
+after:
+  label: Tách lockfile + cache mount
+  code: |-
+    # syntax=docker/dockerfile:1
+    FROM node:24-alpine AS build
+    WORKDIR /app
+    COPY package.json package-lock.json ./
+    RUN --mount=type=cache,target=/root/.npm \
+        npm ci
+    COPY . .
+    RUN npm run build
 ```
 
 Cấu trúc mới chỉ đúng khi `package-lock.json` thật sự khóa dependency và script build không cần source trước `npm ci`.

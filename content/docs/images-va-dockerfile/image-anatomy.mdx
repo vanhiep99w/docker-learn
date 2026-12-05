@@ -18,14 +18,23 @@ Hiểu cấu trúc này giúp trả lời bốn câu hỏi vận hành: content 
 
 Một tag registry có thể trỏ thẳng tới image manifest hoặc tới index. Khi pull image multi-platform, client/runtime chọn manifest phù hợp `os/architecture[/variant]`, rồi tải config và các layer còn thiếu.
 
-```text
-registry.example/team/api:1.4
-        |
-        v
-OCI image index
-  +-- linux/amd64 manifest -- config + layers
-  +-- linux/arm64 manifest -- config + layers
-  +-- windows/amd64 manifest -- config + layers
+```d2 title="Quan hệ giữa tag, OCI image index, manifest, config và layers"
+direction: down
+
+tag: "registry.example/team/api:1.4"
+oci_idx: OCI image index
+
+platforms: "Manifest theo kiến trúc" {
+  direction: right
+  amd64: "linux/amd64 manifest\nconfig + layers"
+  arm64: "linux/arm64 manifest\nconfig + layers"
+  win: "windows/amd64 manifest\nconfig + layers"
+}
+
+tag -> oci_idx
+oci_idx -> platforms.amd64
+oci_idx -> platforms.arm64
+oci_idx -> platforms.win
 ```
 
 Tag không nằm bên trong layer. Nó là tham chiếu ở repository; đổi tag không viết lại filesystem blob.

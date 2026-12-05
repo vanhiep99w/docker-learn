@@ -5,16 +5,34 @@ description: "Bảo vệ chuỗi source–build–registry–deploy bằng trust
 
 Container supply chain gồm mọi bước biến source và dependency thành artifact chạy production. Attacker không cần phá container runtime nếu có thể sửa source, dependency, CI workflow, build cache, registry tag hoặc deployment manifest.
 
-```mermaid
-flowchart LR
-    S[Source revision] --> B[Isolated builder]
-    D[Dependencies + base digest] --> B
-    B --> I[Image digest]
-    B --> A[SBOM + provenance]
-    I --> R[(Registry)]
-    A --> R
-    R --> G[Scan + signature + policy gate]
-    G --> P[Production deploy by digest]
+```d2 title="Bảo vệ chuỗi cung ứng image từ build cô lập đến deploy theo digest"
+direction: down
+
+build_stage: "Build và đóng gói" {
+  direction: right
+  src: Source revision
+  deps: "Dependencies +\nbase digest"
+  builder: Isolated builder
+  img: Image digest
+  att: "SBOM + provenance"
+
+  src -> builder
+  deps -> builder
+  builder -> img
+  builder -> att
+}
+
+deploy_stage: "Phân phối và cổng kiểm soát" {
+  direction: right
+  reg: Registry {shape: cylinder}
+  gate: "Scan + signature +\npolicy gate"
+  prod: "Production deploy\nby digest"
+
+  reg -> gate -> prod
+}
+
+build_stage.img -> deploy_stage.reg
+build_stage.att -> deploy_stage.reg
 ```
 
 ## Threat theo từng stage
@@ -57,9 +75,23 @@ Checksum phải đến từ trust channel được review; hash nằm cạnh URL
 
 Pull request từ fork là input không tin cậy. Nó có thể sửa Dockerfile/script để đọc mọi secret mount hoặc gửi credential ra mạng.
 
-```text
-Untrusted PR: lint/test với token tối thiểu, không push release
-Trusted merge: isolated runner -> build -> attest -> push -> sign
+```d2 title="Tách biệt pipeline Untrusted PR và Trusted merge"
+direction: down
+
+untrusted: "Untrusted PR" {
+  direction: right
+  pr: "lint / test với token tối thiểu\n(không push release)"
+}
+
+trusted: "Trusted merge" {
+  direction: right
+  iso: isolated runner
+  bld: build
+  att: attest
+  psh: push
+  sgn: sign
+  iso -> bld -> att -> psh -> sgn
+}
 ```
 
 - dùng runner ephemeral và xóa state sau job;
@@ -141,9 +173,28 @@ Chỉ claim mức đáp ứng sau assessment theo version specification cụ th�
 
 Pin digest tạo reproducibility nhưng cũng đóng băng vulnerability. Cần vòng lặp:
 
-```text
-Discover update -> review diff/advisory -> rebuild -> test -> scan
--> sign -> canary -> deploy -> retire old digest
+```d2 title="Quy trình cập nhật dependency và base image an toàn"
+direction: down
+
+prep: "Phát hiện và kiểm chứng" {
+  direction: right
+  d: Discover update
+  r: "Review diff /\nadvisory"
+  b: Rebuild
+  t: "Test & scan"
+  d -> r -> b -> t
+}
+
+release: "Ký và phát hành" {
+  direction: right
+  s: Sign
+  c: Canary
+  dp: Deploy
+  ret: "Retire old\ndigest"
+  s -> c -> dp -> ret
+}
+
+prep.t -> release.s
 ```
 
 Theo dõi end-of-life của distro/runtime. Image nhỏ không nhất thiết an toàn hơn nếu thiếu update channel hoặc scanner không nhận diện component.

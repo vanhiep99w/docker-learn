@@ -7,8 +7,16 @@ Lifecycle state trả lời “process chính còn chạy không”. Healthcheck
 
 Khi container có healthcheck, Docker theo dõi chuỗi trạng thái:
 
-```text
-starting → healthy ↔ unhealthy
+```d2 title="Chuỗi chuyển trạng thái của Docker HEALTHCHECK"
+direction: right
+
+starting: starting {style.border-radius: 8}
+healthy: healthy {style.border-radius: 8}
+unhealthy: unhealthy {style.border-radius: 8}
+
+starting -> healthy: probe pass
+starting -> unhealthy: vượt retries
+healthy <-> unhealthy: pass / fail liên tiếp
 ```
 
 Health status không thay thế `running/exited`. Docker Engine độc lập không tự restart container chỉ vì healthcheck chuyển `unhealthy`; restart policy phản ứng với process exit. Vì vậy, healthcheck là tín hiệu quan sát và điều phối cho lớp khác, không phải cơ chế tự chữa hoàn chỉnh.
@@ -72,6 +80,80 @@ Output ngắn trên stdout/stderr của probe được lưu trong health log và
 Probe đầu tiên chạy sau `interval` kể từ khi container start; các probe sau chạy `interval` sau lần probe trước hoàn tất. Trong `start-period`, Docker có thể chạy theo `start-interval`. Nếu một probe chạy lâu hơn `timeout`, Docker xem probe đó failed và dừng process probe.
 
 `start-period` không phải “bỏ qua mọi health signal”. Nếu probe thành công trong start period, container được xem là đã started; các failure liên tiếp sau đó bắt đầu được tính.
+
+Trục thời gian minh họa dưới đây cho thấy cách `start-period=15s`, `start-interval=5s`, `interval=10s`, `timeout=3s` và `retries=3` tương tác từ lúc container khởi động đến khi đạt `healthy` rồi gặp sự cố chuyển sang `unhealthy`:
+
+```span-waterfall
+title: Trục thời gian minh họa của start-period, interval, timeout và retries
+unit: s
+provenance:
+  kind: illustrative
+  description: Kịch bản tổng hợp nhằm minh họa quy tắc tính start-period và retries của Docker HEALTHCHECK, không phải log đo từ container thật.
+spans:
+  - id: lifecycle
+    name: Container running
+    service: dockerd
+    start: 0
+    duration: 60
+    status: ok
+  - id: start-period
+    parent: lifecycle
+    name: start-period (15s — failure chưa tính vào retries)
+    service: healthcheck
+    start: 0
+    duration: 15
+    status: ok
+    attributes: '{"status":"starting"}'
+  - id: probe-1
+    parent: start-period
+    name: Probe #1 (exit 1 — app đang boot, chưa tính retry)
+    service: probe
+    start: 5
+    duration: 1
+    status: error
+    attributes: '{"exit_code":1,"counted_retry":false}'
+  - id: probe-2
+    parent: start-period
+    name: Probe #2 (exit 0 — đạt healthy sớm!)
+    service: probe
+    start: 11
+    duration: 1
+    status: ok
+    attributes: '{"exit_code":0,"health":"healthy"}'
+  - id: probe-3
+    parent: lifecycle
+    name: Probe #3 (timeout sau 3s — retry 1/3)
+    service: probe
+    start: 22
+    duration: 3
+    status: error
+    attributes: '{"reason":"timeout","consecutive_failures":1}'
+  - id: probe-4
+    parent: lifecycle
+    name: Probe #4 (exit 1 — retry 2/3)
+    service: probe
+    start: 35
+    duration: 1
+    status: error
+    attributes: '{"exit_code":1,"consecutive_failures":2}'
+  - id: probe-5
+    parent: lifecycle
+    name: Probe #5 (exit 1 — retry 3/3 → unhealthy)
+    service: probe
+    start: 46
+    duration: 1
+    status: error
+    attributes: '{"exit_code":1,"consecutive_failures":3,"health":"unhealthy"}'
+annotations:
+  - id: early-healthy
+    span: probe-2
+    title: Thành công trong start-period kết thúc giai đoạn khởi động
+    description: Khi probe #2 trả exit 0 ở giây 11, trạng thái chuyển sang healthy ngay và các lần fail sau đó bắt đầu được đếm vào retries.
+  - id: trip-unhealthy
+    span: probe-5
+    title: Đủ 3 lần thất bại liên tiếp
+    description: Sau khi đạt retries=3 ở giây 47, container chuyển sang unhealthy (Docker Engine vẫn giữ process running nếu không bị exit).
+```
 
 ## Thiết kế probe tốt
 

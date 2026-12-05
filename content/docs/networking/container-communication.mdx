@@ -5,19 +5,24 @@ description: "Thiết kế east-west traffic bằng shared network và DNS name,
 
 Giao tiếp giữa container nên được thiết kế theo **service identity và trust boundary**, không theo IP runtime. Hai containers chỉ cần ở cùng network phù hợp và application listen trên container interface/port.
 
-```mermaid
-flowchart LR
-    C[Client] -->|:443 published| P[Reverse proxy]
-    P -->|app:8080| A[Application]
-    A -->|db:5432| D[(Database)]
-    subgraph Frontend network
-      P
-      A
-    end
-    subgraph Backend network
-      A
-      D
-    end
+```d2 title="Phân tách lưu lượng giao tiếp giữa container qua các network"
+direction: down
+
+client: Client
+
+frontend: Frontend network {
+  proxy: Reverse proxy
+}
+
+app: "Application\n(gắn Frontend & Backend)"
+
+backend: Backend network {
+  db: Database {shape: cylinder}
+}
+
+client -> frontend.proxy: ":443 published"
+frontend.proxy -> app: "app:8080"
+app -> backend.db: "db:5432"
 ```
 
 Proxy và app multi-home vì phải nối hai tier; database không có lý do xuất hiện ở frontend network.

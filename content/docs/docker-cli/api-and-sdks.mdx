@@ -5,17 +5,27 @@ description: "Gọi Docker Engine qua Unix socket hoặc SDK, negotiate API vers
 
 Docker CLI là một client của Docker Engine API. Khi shell command không còn đủ cho reconciliation, structured error handling, concurrency hoặc tích hợp application, bạn có thể gọi REST API trực tiếp hoặc dùng SDK.
 
-```text
-CLI / SDK / HTTP client
-        │
-        │ Engine API over Unix socket, named pipe, SSH tunnel hoặc TLS
-        ▼
-Docker daemon
-        ├── images
-        ├── containers
-        ├── networks
-        ├── volumes
-        └── events/build/runtime integration
+```d2 title="CLI, SDK và HTTP client giao tiếp với Docker daemon qua Engine API"
+direction: down
+
+client: "CLI / SDK / HTTP client"
+daemon: Docker daemon
+
+objs: "Nhóm tài nguyên Engine API" {
+  direction: right
+  img: images
+  ctr: containers
+  net: networks
+  vol: volumes
+  evt: "events / build /\nruntime integration"
+}
+
+client -> daemon: "Engine API (Unix socket, named pipe, SSH tunnel hoặc TLS)"
+daemon -> objs.img
+daemon -> objs.ctr
+daemon -> objs.net
+daemon -> objs.vol
+daemon -> objs.evt
 ```
 
 <Callout type="error" title="Engine API là privileged control plane">
@@ -89,6 +99,75 @@ curl --fail --silent --show-error \
   --unix-socket /var/run/docker.sock \
   "http://localhost/v${API_VERSION}/containers/json?all=true" |
   jq 'map({id: .Id, names: .Names, state: .State, status: .Status})'
+```
+
+Cấu trúc request/response HTTP của Engine API qua Unix socket cho hai thao tác phổ biến (liệt kê và tạo container — dữ liệu minh họa):
+
+```protocol-exchange
+title: Trao đổi HTTP trên Docker Engine API (/containers)
+variants:
+  - id: list-containers
+    title: Liệt kê container (200 OK)
+    request:
+      method: GET
+      url: http://localhost/v1.48/containers/json?all=true
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - id: api-ver-list
+          name: Api-Version
+          value: "1.48"
+        - id: ct-list
+          name: Content-Type
+          value: application/json
+      body:
+        kind: json
+        json: '[{"Id":"a1b2c3d4e5f6","Names":["/api-1"],"Image":"example/api:1.4","State":"running","Status":"Up 2 hours (healthy)"}]'
+  - id: create-ok
+    title: Tạo container mới (201 Created)
+    request:
+      method: POST
+      url: http://localhost/v1.48/containers/create?name=engine-api-lab
+      headers:
+        - id: ct-req
+          name: Content-Type
+          value: application/json
+      body:
+        kind: json
+        json: '{"Image":"alpine:3.23","Cmd":["echo","api-ok"],"Labels":{"com.example.lab":"engine-api"}}'
+    response:
+      status: 201
+      statusText: Created
+      headers:
+        - id: ct-create
+          name: Content-Type
+          value: application/json
+      body:
+        kind: json
+        json: '{"Id":"9f8e7d6c5b4a","Warnings":[]}'
+  - id: create-missing-image
+    title: Image chưa có trên daemon (404 Not Found)
+    request:
+      method: POST
+      url: http://localhost/v1.48/containers/create?name=engine-api-lab
+      headers:
+        - id: ct-req-404
+          name: Content-Type
+          value: application/json
+      body:
+        kind: json
+        json: '{"Image":"missing/image:1.0"}'
+    response:
+      status: 404
+      statusText: Not Found
+      headers:
+        - id: ct-404
+          name: Content-Type
+          value: application/json
+      body:
+        kind: json
+        json: '{"message":"No such image: missing/image:1.0"}'
 ```
 
 URL query phải được encode đúng trong integration thực tế. `curl --get --data-urlencode` hữu ích với filter JSON phức tạp.

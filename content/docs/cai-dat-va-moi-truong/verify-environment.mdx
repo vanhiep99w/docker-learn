@@ -57,12 +57,33 @@ Nếu context là remote, published port và bind-mount source path được res
 
 ## 2. Xác minh Client và Server
 
-```bash
-docker version
-docker version --format 'Client={{.Client.Version}} Server={{.Server.Version}} API={{.Server.APIVersion}}'
+```terminal-session
+title: Kiểm tra nhanh phiên bản Client, Server và Engine API
+context:
+  kind: local
+steps:
+  - id: version-summary
+    title: Tóm tắt phiên bản bằng Go template
+    command: docker version --format 'Client={{.Client.Version}} Server={{.Server.Version}} API={{.Server.APIVersion}}'
+    description: Nếu format fail trên bản cũ hoặc daemon không phản hồi, chạy lệnh docker version đầy đủ để xem lỗi kết nối.
+    outputs:
+      - stream: stdout
+        text: Client=28.x Server=28.x API=1.48
+    expected: Có đủ Client, Server và API version đúng target install/upgrade.
+    exitCode: 0
+  - id: plugins
+    title: Xác minh plugin Buildx và Compose
+    command: docker buildx version && docker compose version
+    outputs:
+      - stream: stdout
+        text: |-
+          github.com/docker/buildx v0.22.x
+          Docker Compose version v2.34.x
+    expected: Cả hai plugin đều có mặt và thoát với mã 0.
+    exitCode: 0
 ```
 
-Nếu format fail trên version cũ hoặc Server không reachable, dùng output đầy đủ. Tiêu chí đạt:
+Tiêu chí đạt:
 
 - có cả Client và Server;
 - Server version đúng target upgrade/install;

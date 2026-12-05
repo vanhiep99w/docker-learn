@@ -11,13 +11,23 @@ Capabilities là thuộc tính security của thread/process trong kernel, khôn
 
 Trong mô hình Unix truyền thống đơn giản hóa, UID 0 vượt qua nhiều permission check. Linux capabilities phân rã quyền đó:
 
-```text
-UID/GID + file mode/ACL
-          │
-          ├── capability checks cho privileged operations
-          ├── seccomp lọc syscall
-          ├── LSM policy như AppArmor/SELinux
-          └── namespace quyết định scope của quyền
+```d2 title="Các lớp kiểm soát quyền ngoài UID 0 trong Linux kernel"
+direction: right
+
+base: "UID / GID +\nfile mode / ACL"
+
+checks: "Các lớp kiểm soát bổ sung" {
+  direction: down
+  cap: "Capability checks cho privileged operations"
+  sec: "Seccomp lọc syscall"
+  lsm: "LSM policy (AppArmor / SELinux)"
+  ns: "Namespace quyết định scope của quyền"
+}
+
+base -> checks.cap
+base -> checks.sec
+base -> checks.lsm
+base -> checks.ns
 ```
 
 Process có UID 0 trong container vẫn có thể thiếu capability để mount filesystem, load kernel module hoặc thay network configuration. Ngược lại, process non-root có thể nhận một capability hẹp qua runtime/file capability.

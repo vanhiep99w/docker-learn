@@ -9,24 +9,73 @@ Khác biệt này giải thích phần lớn trade-off về tốc độ khởi �
 
 ## Hai kiến trúc khác nhau
 
+Chuyển qua lại giữa hai tab **Virtual Machine** và **Container** để thấy ranh giới khác biệt nằm ở lớp *Guest OS + Guest Kernel* so với *Shared Host Kernel*:
+
+```d2 mode=tabs title="So sánh kiến trúc Virtual Machine và Container"
+direction: down
+
+host: "Host OS / physical hardware"
+
+scenarios: {
+  "Virtual Machine": {
+    vms: "Các máy ảo tách biệt phần cứng" {
+      direction: right
+      vm_a: "VM A\nApp A + Libs\nGuest OS + Guest Kernel"
+      vm_b: "VM B\nApp B + Libs\nGuest OS + Guest Kernel"
+    }
+    hypervisor: "Hypervisor / virtual hardware"
+    vms.vm_a -> hypervisor
+    vms.vm_b -> hypervisor
+    hypervisor -> host
+  }
+  "Container": {
+    ctrs: "Các container cách ly ở tầng process" {
+      direction: right
+      c_a: "Container A\nApp A + user space"
+      c_b: "Container B\nApp B + user space"
+    }
+    engine: "Container runtime + Docker Engine"
+    kernel: "Shared host kernel"
+    ctrs.c_a -> engine
+    ctrs.c_b -> engine
+    engine -> kernel -> host
+  }
+}
+```
+
 ### Virtual machine ảo hóa một máy tính
 
 Hypervisor cung cấp virtual CPU, memory, disk và network device cho mỗi VM. Bên trong VM có guest OS, kernel, system services, library và application.
 
-```text
-┌──────────────────────────┬──────────────────────────┐
-│ Virtual machine A        │ Virtual machine B        │
-├──────────────────────────┼──────────────────────────┤
-│ Application A            │ Application B            │
-│ Libraries                │ Libraries                │
-│ Guest OS + guest kernel  │ Guest OS + guest kernel  │
-└─────────────┬────────────┴─────────────┬────────────┘
-              │                          │
-┌─────────────▼──────────────────────────▼────────────┐
-│            Hypervisor / virtual hardware            │
-├─────────────────────────────────────────────────────┤
-│               Host OS / physical hardware           │
-└─────────────────────────────────────────────────────┘
+```d2 title="Kiến trúc Virtual Machine với Guest OS và Hypervisor"
+direction: down
+
+vms: "" {
+  direction: right
+  style.stroke: transparent
+  style.fill: transparent
+
+  vm_a: "Virtual machine A" {
+    direction: down
+    app_a: "Application A\nLibraries"
+    os_a: "Guest OS + guest kernel"
+    app_a -> os_a
+  }
+
+  vm_b: "Virtual machine B" {
+    direction: down
+    app_b: "Application B\nLibraries"
+    os_b: "Guest OS + guest kernel"
+    app_b -> os_b
+  }
+}
+
+hypervisor: "Hypervisor / virtual hardware"
+host: "Host OS / physical hardware"
+
+vms.vm_a.os_a -> hypervisor
+vms.vm_b.os_b -> hypervisor
+hypervisor -> host
 ```
 
 Mỗi guest kernel tạo một ranh giới mạnh và cho phép workload dùng operating system hoặc kernel khác với workload ở VM kế bên, trong giới hạn hypervisor và hardware support.
@@ -35,21 +84,30 @@ Mỗi guest kernel tạo một ranh giới mạnh và cho phép workload dùng o
 
 Với Linux container thông thường, Docker dùng kernel features để tạo góc nhìn tách biệt về process, network, mount, hostname và các resource khác. Cgroups giúp account và giới hạn tài nguyên. Image cung cấp user space cần cho application, nhưng các container không mang guest Linux kernel riêng.
 
-```text
-┌──────────────────────────┬──────────────────────────┐
-│ Container A              │ Container B              │
-├──────────────────────────┼──────────────────────────┤
-│ App A + user space       │ App B + user space       │
-│ Process(es)              │ Process(es)              │
-└─────────────┬────────────┴─────────────┬────────────┘
-              │                          │
-┌─────────────▼──────────────────────────▼────────────┐
-│           Container runtime + Docker Engine         │
-├─────────────────────────────────────────────────────┤
-│                  Shared host kernel                 │
-├─────────────────────────────────────────────────────┤
-│                Host OS / physical hardware          │
-└─────────────────────────────────────────────────────┘
+```d2 title="Kiến trúc Container dùng chung Host Kernel"
+direction: down
+
+containers: "" {
+  direction: right
+  style.stroke: transparent
+  style.fill: transparent
+
+  c_a: "Container A" {
+    app_a: "App A + user space\nProcess(es)"
+  }
+
+  c_b: "Container B" {
+    app_b: "App B + user space\nProcess(es)"
+  }
+}
+
+engine: "Container runtime + Docker Engine"
+kernel: "Shared host kernel"
+host: "Host OS / physical hardware"
+
+containers.c_a -> engine
+containers.c_b -> engine
+engine -> kernel -> host
 ```
 
 “Dùng chung kernel” không có nghĩa các process nhìn thấy toàn bộ host. Namespace tạo view khác nhau, filesystem layer và mount tạo root filesystem riêng, còn security control giới hạn syscall/capability. Tuy vậy, kernel vẫn là phần dùng chung và là một trust boundary phải bảo vệ.
@@ -129,19 +187,19 @@ Linux container cần Linux kernel. Trên macOS, host không chạy Linux kernel
 
 Luồng khái niệm là:
 
-```text
-┌─────────────────────────────┐
-│ macOS / Windows terminal    │
-│ Docker CLI                  │
-└──────────────┬──────────────┘
-               │ Docker API
-               ▼
-┌───────────────────────────────────────────────┐
-│ Docker Desktop managed Linux environment      │
-├───────────────────────────────────────────────┤
-│ Docker Engine                                 │
-│ └─ Linux containers sharing its Linux kernel  │
-└───────────────────────────────────────────────┘
+```d2 title="Docker Desktop dùng Linux VM trên macOS và Windows"
+direction: down
+
+cli: "macOS / Windows terminal\nDocker CLI"
+
+vm: "Docker Desktop managed Linux environment" {
+  direction: down
+  engine: Docker Engine
+  containers: "Linux containers sharing\nits Linux kernel"
+  engine -> containers
+}
+
+cli -> vm.engine: Docker API
 ```
 
 Điều này giải thích một số khác biệt về file sharing, path, resource allocation và network giữa Docker Desktop với Docker Engine chạy native trên Linux. Khi troubleshooting, cần xác định lỗi nằm ở application container, Engine, VM/backend hay host OS.
@@ -152,17 +210,24 @@ Docker Desktop cũng có bản Linux, nhưng kiến trúc và use case không n�
 
 Kiến trúc production phổ biến đặt Docker Engine hoặc container runtime trong VM:
 
-```text
-┌──────────────────────────────────────────────┐
-│ Physical / cloud infrastructure              │
-└──────────────────────┬───────────────────────┘
-                       │
-        ┌──────────────┼──────────────┐
-        ▼              ▼              ▼
-┌──────────────┐ ┌──────────────┐ ┌──────────────┐
-│ VM node 1    │ │ VM node 2    │ │ VM node 3    │
-│ Containers   │ │ Containers   │ │ Containers   │
-└──────────────┘ └──────────────┘ └──────────────┘
+```d2 title="Container chạy trên các VM node trong hạ tầng thực tế"
+direction: down
+
+infra: "Physical / cloud infrastructure"
+
+nodes: "" {
+  direction: right
+  style.stroke: transparent
+  style.fill: transparent
+
+  n1: "VM node 1\nContainers"
+  n2: "VM node 2\nContainers"
+  n3: "VM node 3\nContainers"
+}
+
+infra -> nodes.n1
+infra -> nodes.n2
+infra -> nodes.n3
 ```
 
 VM cung cấp boundary ở cấp node, image chuẩn hóa application ở cấp process, còn orchestrator có thể scheduling container qua nhiều node. Cách xếp layer này hỗ trợ:

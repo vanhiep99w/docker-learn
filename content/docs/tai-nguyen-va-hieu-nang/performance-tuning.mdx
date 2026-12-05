@@ -15,18 +15,26 @@ Mục tiêu phải đo được, ví dụ:
 
 ## Quy trình bottleneck-first
 
-```mermaid
-flowchart TD
-    A[Định nghĩa SLO và workload] --> B[Đo baseline]
-    B --> C[Xác định bottleneck lớn nhất]
-    C --> D[Đề xuất một thay đổi]
-    D --> E[Benchmark cùng điều kiện]
-    E --> F{Nhanh hơn và đúng?}
-    F -- Không --> G[Rollback / giả thuyết mới]
-    F -- Có --> H[Canary]
-    H --> I{Production SLO tốt?}
-    I -- Không --> G
-    I -- Có --> J[Chuẩn hóa và tiếp tục đo]
+```d2 title="Quy trình tối ưu hiệu năng bottleneck-first"
+direction: down
+
+slo: "Định nghĩa SLO và workload"
+base: Đo baseline
+bn: Xác định bottleneck lớn nhất
+prop: Đề xuất một thay đổi
+bench: Benchmark cùng điều kiện
+q_fast: "Nhanh hơn và đúng?" {shape: diamond}
+rollback: "Rollback /\ngiả thuyết mới"
+canary: Canary
+q_prod: "Production SLO tốt?" {shape: diamond}
+std: "Chuẩn hóa và tiếp tục đo"
+
+slo -> base -> bn -> prop -> bench -> q_fast
+q_fast -> rollback: Không
+q_fast -> canary: Có
+canary -> q_prod
+q_prod -> rollback: Không
+q_prod -> std: Có
 ```
 
 Bắt đầu từ [Theo dõi tài nguyên](/docs/tai-nguyen-va-hieu-nang/resource-monitoring/) và [Profiling hiệu năng](/docs/tai-nguyen-va-hieu-nang/performance-profiling/), không từ việc đổi ngẫu nhiên limit.

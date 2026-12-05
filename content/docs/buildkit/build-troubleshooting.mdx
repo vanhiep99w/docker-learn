@@ -5,8 +5,17 @@ description: "Runbook chẩn đoán Docker BuildKit theo builder, input, cache, 
 
 Troubleshooting build hiệu quả bắt đầu bằng việc xác định **operation đầu tiên sai** và boundary của lỗi. Không mở đầu bằng `docker system prune -af`, `--no-cache` hoặc đổi random Dockerfile instruction: các thao tác đó xóa bằng chứng, làm build chậm và có thể che nguyên nhân thật.
 
-```text
-Client/CLI -> builder -> frontend/LLB -> source/context -> RUN/network -> exporter/registry
+```d2 title="Chuỗi thành phần cần khoanh vùng khi build lỗi"
+direction: down
+
+cli: "Client / CLI"
+builder: Builder
+llb: "Frontend / LLB"
+src: "Source / context"
+run_net: "RUN / network"
+exp: "Exporter / registry"
+
+cli -> builder -> llb -> src -> run_net -> exp
 ```
 
 Mỗi boundary có log và state riêng. Một build “không thấy image” có thể đã solve thành công nhưng không export local; một cache miss có thể do builder khác, không phải Dockerfile.
@@ -39,8 +48,42 @@ Không paste token, registry password, proxy credential hoặc full environment 
 
 ## Chuyển progress sang plain
 
-```bash
-docker buildx build --progress=plain --load -t app:debug . 2>&1 | tee build.log
+BuildKit ghi toàn bộ log tiến trình ra `stderr` ngay cả khi build thành công (`exitCode: 0`). Chuyển sang `--progress=plain` giúp đọc rõ bước nào `CACHED`, bước nào chạy lại và bước đầu tiên phát sinh `ERROR`:
+
+```terminal-session
+title: Ghi log BuildKit dạng plain để tìm bước đầu tiên lỗi hoặc miss cache
+context:
+  kind: local
+  cwd: ~/work/api
+steps:
+  - id: plain-build
+    title: Chạy build với --progress=plain và lưu file log
+    command: docker buildx build --progress=plain --load -t app:debug . 2>&1 | tee build.log
+    description: Output minh họa cho thấy BuildKit xuất progress sang stderr và đánh dấu rõ bước CACHED so với bước phải chạy lại.
+    outputs:
+      - stream: stderr
+        text: |-
+          #1 [internal] load build definition from Dockerfile
+          #1 DONE 0.0s
+          #5 [build 2/4] COPY package.json package-lock.json ./
+          #5 CACHED
+          #6 [build 3/4] RUN npm ci
+          #6 CACHED
+          #7 [build 4/4] COPY . .
+          #7 DONE 0.1s
+          #8 exporting to image
+          #8 naming to docker.io/library/app:debug done
+        annotations:
+          - id: cached-step
+            title: Bước hit cache
+            description: Các bước có dòng CACHED được tái sử dụng trực tiếp từ cache, không chạy lại command.
+            ranges: [[3, 6]]
+          - id: export-step
+            title: Xác nhận image được load vào local store
+            description: Với --load, BuildKit xuất image vào Docker image store cục bộ thay vì chỉ giữ trong build cache.
+            ranges: [[9, 10]]
+    expected: Tìm được bước đầu tiên ERROR hoặc bước đầu tiên mất CACHED trong build.log.
+    exitCode: 0
 ```
 
 Với log chứa thông tin nhạy cảm, lưu vào artifact access-controlled và redact trước khi chia sẻ. Tìm:

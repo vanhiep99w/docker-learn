@@ -5,8 +5,15 @@ description: "Phân biệt container port, EXPOSE và published host port; bind 
 
 Application listen trên một **container port** không đồng nghĩa client bên ngoài Docker host truy cập được. Với bridge network, `-p`/`--publish` tạo mapping từ host address/port tới container address/port bằng firewall/NAT hoặc routing mode tương ứng.
 
-```text
-Client -> 192.0.2.10:8080 -> Docker host rule -> container:80/tcp
+```d2 title="Luồng kết nối từ Client qua host rule tới container port"
+direction: right
+
+cli: Client
+host_ip: "192.0.2.10:8080"
+rule: Docker host rule
+ctr: "container:80/tcp"
+
+cli -> host_ip -> rule -> ctr
 ```
 
 ## Bốn khái niệm khác nhau

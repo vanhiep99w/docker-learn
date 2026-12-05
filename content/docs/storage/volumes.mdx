@@ -5,10 +5,15 @@ description: "Quản lý named và anonymous volumes, hiểu lifecycle, seed dat
 
 Volume là persistent data store do Docker quản lý. Volume tồn tại độc lập với một container cụ thể và được mount vào filesystem của container như directory thông thường.
 
-```text
-container app-v1 ─┐
-                  ├──> named volume app-data
-container app-v2 ─┘
+```d2 title="Tách vòng đời dữ liệu: container phiên bản mới gắn lại cùng named volume"
+direction: right
+
+v1: container app-v1
+v2: container app-v2
+vol: named volume app-data {shape: cylinder}
+
+v1 -> vol
+v2 -> vol
 ```
 
 Volume phù hợp khi application cần giữ dữ liệu qua recreate container nhưng operator không cần thao tác hằng ngày qua một host path cố định.

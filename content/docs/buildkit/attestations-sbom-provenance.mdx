@@ -10,16 +10,25 @@ Build attestation là metadata có cấu trúc mô tả image chứa gì và đ�
 
 Attestation thường được biểu diễn bằng in-toto statement và gắn với image manifest/index. Nó giúp scanner/policy engine phân tích image mà không phải suy luận toàn bộ từ tag.
 
-```mermaid
-flowchart LR
-    S[Source + Dockerfile + dependencies] --> B[BuildKit]
-    B --> I[Image manifests]
-    B --> P[Provenance attestation]
-    B --> M[SBOM attestation]
-    I --> X[OCI image index]
-    P --> X
-    M --> X
-    X --> R[(Registry)]
+```d2 title="BuildKit tạo image manifest và attestations trong OCI index"
+direction: right
+
+source: "Source + Dockerfile\n+ dependencies"
+buildkit: BuildKit
+manifests: Image manifests
+provenance: Provenance attestation
+sbom: SBOM attestation
+oci_index: OCI image index
+registry: Registry {shape: cylinder}
+
+source -> buildkit
+buildkit -> manifests
+buildkit -> provenance
+buildkit -> sbom
+manifests -> oci_index
+provenance -> oci_index
+sbom -> oci_index
+oci_index -> registry
 ```
 
 <Callout type="warn" title="Quan trọng">
@@ -185,8 +194,17 @@ Test end-to-end với registry, promotion tool và deployment environment thật
 
 Workflow đúng:
 
-```text
-Build image -> tạo SBOM -> scan SBOM/image với CVE DB -> áp policy -> ký/promote -> deploy
+```d2 title="Quy trình kết hợp SBOM, scan lỗ hổng và policy gate"
+direction: down
+
+build: Build image
+sbom: Tạo SBOM
+scan: "Scan SBOM / image với CVE DB"
+pol: Áp policy
+sign: "Ký / promote"
+deploy: Deploy
+
+build -> sbom -> scan -> pol -> sign -> deploy
 ```
 
 SBOM có package thiếu version hoặc binary statically linked mà scanner không nhận ra. Cần:

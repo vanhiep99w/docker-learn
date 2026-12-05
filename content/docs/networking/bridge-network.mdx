@@ -5,15 +5,27 @@ description: "Dùng user-defined bridge để container cùng host giao tiếp q
 
 Bridge là driver phù hợp nhất cho application chạy trên **một Docker Engine**. Trên Linux, Docker thường nối endpoint container vào software bridge, thêm route, firewall và masquerading để container ra mạng ngoài.
 
-```mermaid
-flowchart TB
-    subgraph Host[Docker host]
-      A[web container] --> B[User-defined bridge]
-      C[api container] --> B
-      B --> F[Host forwarding + NAT]
-    end
-    F --> E[External network]
-    U[Client] -->|published host port| F
+```d2 title="Kiến trúc user-defined bridge trên Docker host"
+direction: down
+
+client: Client
+
+host: Docker host {
+  direction: down
+  web: web container
+  api: api container
+  bridge: User-defined bridge
+  fwd: "Host forwarding + NAT"
+
+  web -> bridge
+  api -> bridge
+  bridge -> fwd
+}
+
+ext: External network
+
+client -> host.fwd: published host port
+host.fwd -> ext
 ```
 
 ## User-defined bridge và default `bridge`

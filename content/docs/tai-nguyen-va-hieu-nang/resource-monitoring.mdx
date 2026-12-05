@@ -217,11 +217,26 @@ Không đưa secret vào labels/environment chỉ để collector đọc; `docke
 
 Một mô hình phổ biến:
 
-```text
-container/app metrics ─┐
-cgroup/runtime metrics ├─> node collector/agent -> time-series backend -> dashboard/alert
-host/device metrics ───┘                                  |
-logs/events/traces ---------------------------------------+
+```d2 title="Kiến trúc thu thập metrics, logs và traces về backend quan sát"
+direction: down
+
+sources: "Nguồn tín hiệu trên node" {
+  direction: right
+  m1: "container / app\nmetrics"
+  m2: "cgroup / runtime\nmetrics"
+  m3: "host / device\nmetrics"
+}
+
+collector: "node collector / agent"
+tsdb: time-series backend {shape: cylinder}
+logs: "logs / events / traces"
+dash: "dashboard / alert"
+
+sources.m1 -> collector
+sources.m2 -> collector
+sources.m3 -> collector
+collector -> tsdb -> dash
+logs -> dash
 ```
 
 Tool có thể là cAdvisor/node exporter/vendor agent/OTel integration, nhưng tiêu chí quan trọng hơn tên tool:

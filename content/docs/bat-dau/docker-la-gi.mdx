@@ -19,21 +19,15 @@ Một application hiếm khi chỉ gồm source code. Nó còn phụ thuộc và
 
 Docker chuyển phần lớn mô tả môi trường runtime thành artifact có thể version và phân phối:
 
-```text
-┌──────────────────────────────────────────┐
-│ Source code + Dockerfile + build context │
-└────────────────────┬─────────────────────┘
-                     │ docker build
-                     ▼
-              ┌─────────────┐
-              │    Image    │
-              └──────┬──────┘
-                     │ push / pull qua registry
-                     │ docker run + runtime configuration
-                     ▼
-              ┌─────────────┐
-              │  Container  │
-              └─────────────┘
+```d2 title="Quy trình từ source code đến image và container"
+direction: down
+
+src: "Source code + Dockerfile + build context"
+img: Image
+ctr: Container
+
+src -> img: docker build
+img -> ctr: "push / pull qua registry\ndocker run + runtime configuration"
 ```
 
 Image không loại bỏ mọi khác biệt môi trường. Kernel, CPU architecture, Docker configuration, mounted data, secret, network policy và external service vẫn nằm ngoài image. Vì vậy, “chạy trong container” cải thiện tính nhất quán nhưng không có nghĩa là application chạy giống hệt trên mọi host bất kể platform và configuration.
@@ -66,16 +60,17 @@ Khi container chạy, process bên trong sử dụng filesystem từ image cộn
 
 Một image có thể tạo nhiều container độc lập:
 
-```text
-                    ┌────────────────────┐
-                ┌──▶│ Container web-1    │
-┌──────────────┐│   └────────────────────┘
-│ Image web:1.0├┼──▶┌────────────────────┐
-└──────────────┘│   │ Container web-2    │
-                │   └────────────────────┘
-                └──▶┌────────────────────┐
-                    │ Container web-test │
-                    └────────────────────┘
+```d2 title="Một image có thể sinh ra nhiều container độc lập"
+direction: right
+
+img: "Image web:1.0"
+c1: "Container web-1"
+c2: "Container web-2"
+c3: "Container web-test"
+
+img -> c1
+img -> c2
+img -> c3
 ```
 
 Các container cùng dùng content từ image nhưng có writable layer, process và runtime configuration riêng.
@@ -103,19 +98,31 @@ Không phải lúc nào mọi phần cũng xuất hiện. Khi lược registry h
 
 Khi chạy command, CLI không tự tạo container. Docker client gửi request qua Docker API tới daemon `dockerd`. Daemon quản lý image, container, network và volume, đồng thời phối hợp với container runtime ở layer thấp hơn.
 
-```text
-┌────────────┐      docker run       ┌────────────┐
-│    Bạn     │ ────────────────────▶ │ Docker CLI │
-└────────────┘                       └─────┬──────┘
-                                         │ Docker API
-                                         ▼
-                              ┌──────────────────────┐
-                              │    Docker daemon     │
-                              └──────────┬───────────┘
-                                         ├─ Tìm hoặc pull image
-                                         ├─ Tạo filesystem và network
-                                         ├─ Áp dụng runtime configuration
-                                         └─ Khởi động process container
+```d2 title="Kiến trúc client-server của Docker"
+direction: down
+
+flow: "" {
+  direction: right
+  style.stroke: transparent
+  style.fill: transparent
+
+  user: Bạn
+  cli: Docker CLI
+  daemon: Docker daemon
+
+  user -> cli: docker run
+  cli -> daemon: Docker API
+}
+
+actions: "Docker daemon thực hiện" {
+  direction: down
+  s1: "Tìm hoặc pull image"
+  s2: "Tạo filesystem và network"
+  s3: "Áp dụng runtime configuration"
+  s4: "Khởi động process container"
+}
+
+flow.daemon -> actions
 ```
 
 Client và daemon thường ở cùng máy khi học local, nhưng chúng có thể ở hai máy khác nhau. Đây là lý do `docker version` hiển thị riêng phần **Client** và **Server**, còn Docker context có thể đổi daemon đích mà command đang điều khiển.

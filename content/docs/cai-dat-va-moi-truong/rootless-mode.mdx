@@ -39,17 +39,23 @@ Cần đánh giá kỹ hoặc chọn rootful daemon đã harden khi workload c�
 
 Với systemd user session thông thường:
 
-```text
-User shell
-  │ docker context: rootless
-  ▼
-/run/user/<UID>/docker.sock
-  │
-  ▼
-~/.config/systemd/user/docker.service
-  │
-  ├── daemon config: ~/.config/docker/daemon.json
-  └── data: ~/.local/share/docker
+```d2 title="Đường dẫn socket, service, config và data trong Docker Rootless mode"
+direction: down
+
+shell: User shell
+sock: "/run/user/<UID>/docker.sock"
+svc: "~/.config/systemd/user/docker.service"
+
+paths: "Tài nguyên của user daemon" {
+  direction: right
+  cfg: "daemon config:\n~/.config/docker/daemon.json"
+  data: "data root:\n~/.local/share/docker"
+}
+
+shell -> sock: "docker context: rootless"
+sock -> svc
+svc -> paths.cfg
+svc -> paths.data
 ```
 
 `~/.docker` là client config; `~/.config/docker` là rootless daemon config; `~/.local/share/docker` là daemon data mặc định. Không trộn ba path này.

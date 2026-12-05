@@ -5,12 +5,19 @@ description: "Thiết kế development loop bằng develop.watch với sync, reb
 
 Compose Watch theo dõi source trên host và cập nhật service đang chạy theo rule khai báo. Nó phù hợp cho service build từ local source và giúp tránh bind toàn repository, đặc biệt khi dependency/artifact không portable giữa host và container.
 
-```mermaid
-flowchart LR
-    F[Host file change] --> R{Watch rule}
-    R -->|sync| S[Copy vào container]
-    R -->|rebuild| B[Build image + recreate]
-    R -->|sync+restart| X[Copy + restart service]
+```d2 title="Các hành động của docker compose watch khi file host thay đổi"
+direction: right
+
+host_file: Host file change
+rule: Watch rule {shape: diamond}
+sync_op: Copy vào container
+rebuild_op: "Build image +\nrecreate"
+sync_restart: "Copy +\nrestart service"
+
+host_file -> rule
+rule -> sync_op: sync
+rule -> rebuild_op: rebuild
+rule -> sync_restart: "sync+restart"
 ```
 
 Compose Watch yêu cầu Docker Compose 2.22.0+ cho `develop` và các action/field mới hơn có thể yêu cầu version mới hơn. Pin toolchain trong team/CI.

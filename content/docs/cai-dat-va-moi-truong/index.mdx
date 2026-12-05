@@ -11,22 +11,28 @@ Sau phần này, bạn phải chọn được mô hình cài đặt phù hợp, 
 
 Luồng điều khiển cơ bản là:
 
-```text
-Terminal
-  │
-  │ docker CLI + Docker context
-  ▼
-Docker API endpoint
-  ├── Unix socket trên Linux Engine
-  ├── endpoint do Docker Desktop cung cấp
-  └── SSH/TLS tới remote daemon
-        │
-        ▼
-Docker daemon
-  ├── image/content store
-  ├── container runtime
-  ├── network và published ports
-  └── volumes/data root
+```d2 title="Kết nối từ Docker CLI qua context tới Docker daemon"
+direction: down
+
+term: Terminal
+
+endpoint: "Docker API endpoint" {
+  direction: right
+  u: "Unix socket\ntrên Linux Engine"
+  d: "Endpoint của\nDocker Desktop"
+  r: "SSH / TLS tới\nremote daemon"
+}
+
+daemon: "Docker daemon" {
+  direction: right
+  img: "Image /\ncontent store"
+  rt: "Container\nruntime"
+  net: "Network &\npublished ports"
+  vol: "Volumes /\ndata root"
+}
+
+term -> endpoint: "docker CLI + Docker context"
+endpoint -> daemon
 ```
 
 CLI chỉ gửi API request. Image được pull, container được tạo và port được publish trên **host chạy daemon**, không nhất thiết trên host chạy terminal. Vì vậy, `docker context show` là bước an toàn bắt buộc trước lab, cleanup hoặc thay đổi production.
@@ -100,22 +106,19 @@ Output có thể chứa hostname và endpoint nội bộ; redaction trước khi
 
 Một quy trình có thể lặp lại nên đi theo thứ tự:
 
-```text
-Inventory host và installation hiện có
-        ↓
-Chọn product + source package + access model
-        ↓
-Backup state/config nếu đây là upgrade hoặc reinstall
-        ↓
-Cài package/application từ nguồn tin cậy
-        ↓
-Khởi động daemon và kiểm tra Client/Server
-        ↓
-Cấu hình quyền, logging, proxy/mirror khi cần
-        ↓
-Smoke test pull → create → network/mount → cleanup
-        ↓
-Ghi lại version, context, config và rollback plan
+```d2 title="Luồng cài đặt và kiểm chứng Docker an toàn"
+direction: down
+
+s1: "Inventory host và installation hiện có"
+s2: "Chọn product + source package + access model"
+s3: "Backup state / config (nếu upgrade hoặc reinstall)"
+s4: "Cài package / application từ nguồn tin cậy"
+s5: "Khởi động daemon và kiểm tra Client / Server"
+s6: "Cấu hình quyền, logging, proxy / mirror khi cần"
+s7: "Smoke test: pull → create → network/mount → cleanup"
+s8: "Ghi lại version, context, config và rollback plan"
+
+s1 -> s2 -> s3 -> s4 -> s5 -> s6 -> s7 -> s8
 ```
 
 Đừng cấu hình proxy, mirror, data root và nhiều security option cùng lúc trước lần start đầu tiên. Tạo baseline chạy được, sau đó áp từng thay đổi, validate và xác minh. Cách này giữ failure domain nhỏ và giúp biết setting nào gây daemon start failure.

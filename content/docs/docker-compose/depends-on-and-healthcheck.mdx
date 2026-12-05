@@ -5,11 +5,17 @@ description: "Điều khiển dependency order trong Compose bằng service_star
 
 `depends_on` biểu diễn dependency giữa services và điều khiển create/start/remove order. Nó không tự chứng minh service đã sẵn sàng nhận request, không đảm bảo dependency sẽ luôn sống và không thay retry logic trong application.
 
-```mermaid
-flowchart LR
-    M[migrate exits 0] -->|completed successfully| A[api]
-    D[(db healthy)] -->|service healthy| A
-    A -->|starts| W[worker]
+```d2 title="Thứ tự khởi động service theo condition của depends_on"
+direction: right
+
+migrate: migrate exits 0
+db: db healthy {shape: cylinder}
+api: api
+worker: worker
+
+migrate -> api: completed successfully
+db -> api: service healthy
+api -> worker: starts
 ```
 
 ## Short syntax: started, chưa chắc ready
@@ -29,36 +35,60 @@ Compose start `db` trước `api`, nhưng short syntax chỉ tương đương `s
 
 ## Long syntax và conditions
 
-```yaml
-services:
-  api:
-    image: example/api:1
-    depends_on:
-      db:
-        condition: service_healthy
-        restart: true
-      migrate:
-        condition: service_completed_successfully
+Đi từng khối trong `compose.yaml` để thấy cách `api`, `migrate` và `db` ràng buộc điều kiện khởi động:
 
-  migrate:
-    image: example/api:1
-    command: ["./app", "migrate"]
-    depends_on:
-      db:
-        condition: service_healthy
+```code-walkthrough
+title: Điều phối khởi động db → migrate → api bằng depends_on và healthcheck
+language: yaml
+snapshots:
+  - id: compose
+    title: compose.yaml
+    code: |-
+      services:
+        api:
+          image: example/api:1
+          depends_on:
+            db:
+              condition: service_healthy
+              restart: true
+            migrate:
+              condition: service_completed_successfully
 
-  db:
-    image: postgres:18-alpine
-    environment:
-      POSTGRES_USER: app
-      POSTGRES_DB: app
-      POSTGRES_PASSWORD: lab-only
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-      start_period: 20s
+        migrate:
+          image: example/api:1
+          command: ["./app", "migrate"]
+          depends_on:
+            db:
+              condition: service_healthy
+
+        db:
+          image: postgres:18-alpine
+          environment:
+            POSTGRES_USER: app
+            POSTGRES_DB: app
+            POSTGRES_PASSWORD: lab-only
+          healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+            interval: 5s
+            timeout: 3s
+            retries: 10
+            start_period: 20s
+steps:
+  - id: api-wait
+    snapshot: compose
+    title: api chờ cả db healthy lẫn migrate thoát thành công
+    description: "api chỉ được start khi db đạt trạng thái healthy và job migrate kết thúc với exit code 0. restart: true yêu cầu khởi động lại api nếu db được restart sau đó."
+    ranges: [[2, 9]]
+  - id: migrate-job
+    snapshot: compose
+    title: One-off job migrate chạy sau khi db sẵn sàng
+    description: migrate dùng chung image với api nhưng chạy lệnh migration một lần rồi thoát, giúp tách schema migration khỏi process phục vụ HTTP.
+    ranges: [[11, 16]]
+  - id: db-health
+    snapshot: compose
+    title: Định nghĩa healthcheck ngay bên trong db
+    description: pg_isready kiểm tra Postgres thực sự nhận kết nối; $$ dùng để escape biến môi trường để Compose không interpolate sớm trên host.
+    ranges: [[18, 29]]
 ```
 
 | Condition | Dependency được coi là thỏa khi |

@@ -5,12 +5,19 @@ description: "Thiết kế database container với volume, ownership, graceful 
 
 Database là workload write-intensive có invariant giữa data files, log và memory buffers. Đặt data directory trên container writable layer vừa tăng coupling với storage backend vừa làm dữ liệu mất khi container bị remove.
 
-```text
-Database process
-   ├── data directory ──> named/external volume
-   ├── transaction log ─> theo layout và policy của database
-   ├── logical backup ──> failure domain khác
-   └── metrics/logs ────> observability pipeline
+```d2 title="Phân tách các loại dữ liệu lưu trữ của Database container"
+direction: right
+
+db: Database process
+data: "named / external volume" {shape: cylinder}
+wal: "theo layout và policy\ncủa database"
+bak: "failure domain khác" {shape: cylinder}
+obs: observability pipeline
+
+db -> data: data directory
+db -> wal: transaction log
+db -> bak: logical backup
+db -> obs: "metrics / logs"
 ```
 
 Volume giải quyết persistence qua container recreate. Nó không tự cung cấp replication, backup, point-in-time recovery hay high availability.

@@ -21,20 +21,22 @@ docker version
 
 ## Luồng xử lý một command
 
-```mermaid
-sequenceDiagram
-    participant U as User hoặc script
-    participant C as Docker CLI
-    participant E as Context, env, config
-    participant D as Docker daemon
-    participant R as Docker objects
-    U->>C: docker container ls --filter ...
-    C->>E: Resolve endpoint, TLS, defaults
-    C->>D: Engine API request
-    D->>R: Read hoặc mutate state
-    R-->>D: Result
-    D-->>C: HTTP response hoặc stream
-    C-->>U: Table, template, JSON, exit code
+```d2 title="Luồng xử lý một lệnh Docker CLI"
+shape: sequence_diagram
+
+u: User hoặc script
+c: Docker CLI
+e: "Context, env, config"
+d: Docker daemon
+r: Docker objects
+
+u -> c: "docker container ls --filter ..."
+c -> e: "Resolve endpoint, TLS, defaults"
+c -> d: Engine API request
+d -> r: Read hoặc mutate state
+r -> d: Result {style.stroke-dash: 4}
+d -> c: HTTP response hoặc stream {style.stroke-dash: 4}
+c -> u: "Table, template, JSON, exit code" {style.stroke-dash: 4}
 ```
 
 Có bốn lớp cần phân biệt:

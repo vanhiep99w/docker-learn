@@ -5,17 +5,27 @@ description: "Xây dựng mô hình phòng thủ nhiều lớp cho Docker từ h
 
 Container dùng chung kernel với host. Namespace, cgroup, Linux capabilities, seccomp và Linux Security Module tạo nhiều ranh giới, nhưng container không phải máy ảo thu nhỏ và image không mặc nhiên đáng tin chỉ vì chạy được.
 
-```mermaid
-flowchart LR
-    S[Source và dependency] --> B[Trusted build]
-    B --> R[(Registry)]
-    R --> D[Docker daemon]
-    D --> C[Container runtime]
-    C --> H[Host kernel]
-    P[Identity + policy + audit] -. kiểm soát .-> B
-    P -. kiểm soát .-> R
-    P -. kiểm soát .-> D
-    P -. kiểm soát .-> C
+```d2 title="Chuỗi tin cậy bảo mật từ source code đến host kernel"
+direction: down
+
+policy: "Identity + policy + audit"
+
+chain: "Chuỗi build và thực thi" {
+  direction: right
+  src: "Source và\ndependency"
+  build: Trusted build
+  reg: Registry {shape: cylinder}
+  daemon: Docker daemon
+  rt: Container runtime
+  kernel: Host kernel
+
+  src -> build -> reg -> daemon -> rt -> kernel
+}
+
+policy -> chain.build: kiểm soát {style.stroke-dash: 4}
+policy -> chain.reg: kiểm soát {style.stroke-dash: 4}
+policy -> chain.daemon: kiểm soát {style.stroke-dash: 4}
+policy -> chain.rt: kiểm soát {style.stroke-dash: 4}
 ```
 
 <Callout type="warn" title="Nguyên tắc cốt lõi">

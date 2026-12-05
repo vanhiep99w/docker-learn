@@ -43,21 +43,31 @@ Actor không chỉ là attacker Internet. Hãy xét:
 
 ## Vẽ trust boundary và data flow
 
-```mermaid
-flowchart LR
-    U[Internet client] -->|untrusted request| G[Reverse proxy]
-    G --> A[API container]
-    A -->|credential| DB[(Database)]
-    CI[CI runner] -->|push digest + metadata| R[(Registry)]
-    R -->|pull| E[Docker Engine]
-    E --> A
-    O[Operator] -->|SSH / Docker context| E
+```d2 title="Trust boundary và luồng dữ liệu trên Docker host"
+direction: down
 
-    subgraph Host trust zone
-      E
-      G
-      A
-    end
+client: Internet client
+ci: CI runner
+reg: Registry {shape: cylinder}
+op: Operator
+
+host_zone: Host trust zone {
+  direction: right
+  proxy: Reverse proxy
+  api: API container
+  engine: Docker Engine
+
+  proxy -> api
+  engine -> api
+}
+
+db: Database {shape: cylinder}
+
+client -> host_zone.proxy: untrusted request
+ci -> reg: "push digest + metadata"
+reg -> host_zone.engine: pull
+op -> host_zone.engine: "SSH / Docker context"
+host_zone.api -> db: credential
 ```
 
 Đánh dấu nơi dữ liệu đổi trust level: Internet vào proxy, CI push registry, daemon tạo mount/device, container dùng credential gọi database. Mỗi mũi tên cần biết protocol, identity, authorization, encryption và audit source.

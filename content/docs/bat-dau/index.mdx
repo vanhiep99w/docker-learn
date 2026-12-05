@@ -39,24 +39,37 @@ Nếu hoàn toàn mới, hãy đọc theo thứ tự trên. Nếu đã từng ch
 
 Hầu hết workflow Docker có thể đọc theo chuỗi sau:
 
-```text
-┌────────────────────────────┐
-│ Source code + dependencies │
-└──────────────┬─────────────┘
-               │ docker build
-               ▼
-        ┌─────────────┐       docker push       ┌────────────┐
-        │    Image    │ ──────────────────────▶ │  Registry  │
-        │             │ ◀────────────────────── │            │
-        └──────┬──────┘       docker pull       └────────────┘
-               │ docker run
-               ▼
-        ┌─────────────┐
-        │  Container  │
-        └──────┬──────┘
-               ├─ Network: nhận và gửi traffic
-               ├─ Storage: giữ hoặc chia sẻ dữ liệu
-               └─ Logs / metrics / events
+```d2 title="Mental model xuyên suốt: Source, Image, Registry và Container"
+direction: down
+
+src: "Source code + dependencies"
+
+ship: "" {
+  direction: right
+  style.stroke: transparent
+  style.fill: transparent
+
+  img: Image
+  reg: Registry {shape: cylinder}
+
+  img -> reg: docker push
+  reg -> img: docker pull
+}
+
+ctr: Container
+
+runtime: "Vận hành quanh container" {
+  direction: right
+  net: "Network\nnhận và gửi traffic"
+  sto: "Storage\ngiữ hoặc chia sẻ dữ liệu"
+  obs: "Logs / metrics / events"
+}
+
+src -> ship.img: docker build
+ship.img -> ctr: docker run
+ctr -> runtime.net
+ctr -> runtime.sto
+ctr -> runtime.obs
 ```
 
 Điểm quan trọng nhất là **image không phải container**. Image là package bất biến dùng làm đầu vào. Container là một instance có cấu hình runtime, process, network và writable layer riêng. Một image có thể tạo ra nhiều container; xóa container không tự động xóa image.

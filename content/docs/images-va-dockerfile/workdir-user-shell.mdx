@@ -105,19 +105,23 @@ Ngược lại, image chạy root có thể vẫn bị runtime remap, nhưng kh�
 
 ## Chuẩn bị ownership trước khi đổi user
 
-Anti-pattern:
+`COPY` rồi `RUN chown -R` ở bước kế tiếp sẽ nhân đôi dữ liệu trong filesystem layer; hãy gán ownership ngay tại bước `COPY --chown`:
 
-```dockerfile
-COPY . /app
-RUN chown -R app:app /app
-USER app
-```
-
-`COPY` tạo content rồi `RUN chown` tạo thêm filesystem diff lớn. Dùng:
-
-```dockerfile
-COPY --chown=app:app . /app
-USER app
+```code-diff
+title: Tránh nhân đôi layer bằng COPY --chown thay vì RUN chown -R
+language: dockerfile
+view: split
+before:
+  label: Anti-pattern (tạo thêm layer diff lớn)
+  code: |-
+    COPY . /app
+    RUN chown -R app:app /app
+    USER app
+after:
+  label: Đặt ownership ngay khi copy
+  code: |-
+    COPY --chown=app:app . /app
+    USER app
 ```
 
 Với directory đã tạo bởi `WORKDIR`, đặt ownership rõ:

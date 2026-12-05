@@ -5,16 +5,30 @@ description: "Chọn và vận hành BuildKit builder với docker, docker-conta
 
 Một **builder** là một instance BuildKit mà client gửi build request tới. Builder có thể gồm một hoặc nhiều node. **Driver** quyết định BuildKit chạy ở đâu, được quản lý ra sao và hỗ trợ output/cache/config nào.
 
-```text
-Buildx client
-    |
-    +--> default builder ------ docker driver ------ dockerd
-    |
-    +--> ci builder ----------- docker-container --- buildkit container
-    |
-    +--> cluster builder ------ kubernetes --------- BuildKit pods
-    |
-    +--> shared builder ------- remote ------------ buildkitd do platform team quản lý
+```d2 title="Buildx client kết nối các builder thông qua driver tương ứng"
+direction: right
+
+cli: Buildx client
+
+b1: default builder
+b2: ci builder
+b3: cluster builder
+b4: shared builder
+
+t1: dockerd
+t2: buildkit container
+t3: BuildKit pods
+t4: "buildkitd do platform\nteam quản lý"
+
+cli -> b1
+cli -> b2
+cli -> b3
+cli -> b4
+
+b1 -> t1: docker driver
+b2 -> t2: docker-container
+b3 -> t3: kubernetes
+b4 -> t4: remote
 ```
 
 Builder selection ảnh hưởng cache, platform, network, secret boundary và nơi output được lưu. Đây là quyết định kiến trúc, không chỉ là tên trong CLI.

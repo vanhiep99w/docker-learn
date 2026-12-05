@@ -11,16 +11,29 @@ Windows containers đóng gói Windows user-mode system files, application và d
 
 Docker Desktop trên Windows có thể cung cấp workflow cho Linux containers và Windows containers, nhưng hai loại cần kernel/user-space family khác nhau.
 
-```text
-Windows machine
-├── Linux containers mode
-│   └── Linux environment/VM (thường WSL 2 backend)
-│       └── Linux kernel + Linux containers
-│
-└── Windows containers mode
-    └── Windows container host
-        ├── process-isolated Windows containers
-        └── Hyper-V-isolated Windows containers
+```d2 title="Hai chế độ chạy container trên máy Windows"
+direction: down
+
+win: Windows machine
+
+linux_mode: "Linux containers mode" {
+  direction: down
+  vm: "Linux environment / VM\n(thường dùng WSL 2 backend)"
+  lc: "Linux kernel + Linux containers"
+  vm -> lc
+}
+
+win_mode: "Windows containers mode" {
+  direction: down
+  host: Windows container host
+  p_iso: "Process-isolated\nWindows containers"
+  hv_iso: "Hyper-V-isolated\nWindows containers"
+  host -> p_iso
+  host -> hv_iso
+}
+
+win -> linux_mode
+win -> win_mode
 ```
 
 Một Linux image như `alpine` không chạy như Windows process. Một Windows Server Core image không chạy trên Linux kernel. Cùng CPU architecture `amd64` không xóa ranh giới OS.
@@ -70,10 +83,17 @@ Nhiều container chạy trên cùng host và share Windows kernel. Windows tác
 - Object Manager namespace;
 - resource controls và các container-specific views khác.
 
-```text
-Container A user mode ─┐
-Container B user mode ─┼── shared Windows host kernel
-Host processes ────────┘
+```d2 title="Windows Process isolation dùng chung host kernel"
+direction: right
+
+ca: Container A user mode
+cb: Container B user mode
+hp: Host processes
+kernel: Shared Windows host kernel
+
+ca -> kernel
+cb -> kernel
+hp -> kernel
 ```
 
 Ưu điểm là startup và density. Đổi lại, host/container version compatibility chặt hơn và shared kernel là trust boundary.
@@ -82,10 +102,15 @@ Host processes ────────┘
 
 Mỗi container chạy trong một utility VM tối ưu hóa, có kernel riêng cho container boundary:
 
-```text
-Windows host
-├── Utility VM A: kernel + container A
-└── Utility VM B: kernel + container B
+```d2 title="Windows Hyper-V isolation tách kernel bằng Utility VM riêng"
+direction: down
+
+host: Windows host
+vma: "Utility VM A\nkernel + container A"
+vmb: "Utility VM B\nkernel + container B"
+
+host -> vma
+host -> vmb
 ```
 
 Hyper-V isolation cung cấp hardware-backed boundary mạnh hơn và compatibility rộng hơn giữa một số host/image versions. Trade-off gồm startup, memory/compute overhead, feature/integration behavior và yêu cầu virtualization.
@@ -161,19 +186,29 @@ Không dùng `latest` để né compatibility decision.
 
 Docker Engine trên Windows phối hợp với Windows container platform, gồm Host Compute Service (HCS) và runtime integration để tạo compute system, filesystem layers, network endpoint và process. Low-level implementation/tool names có thể thay đổi theo Engine/container runtime version.
 
-```text
-Docker CLI
-   │ Docker API
-   ▼
-Docker Engine / container runtime
-   │ Windows container APIs
-   ▼
-Host Compute Service
-   ├── process-isolated compute system
-   └── Hyper-V-isolated utility VM
-          │
-          ▼
-Windows application process
+```d2 title="Kiến trúc Windows container runtime stack"
+direction: down
+
+cli: Docker CLI
+eng: "Docker Engine / container runtime"
+hcs: Host Compute Service
+
+modes: "" {
+  direction: right
+  style.stroke: transparent
+  style.fill: transparent
+  p: "Process-isolated\ncompute system"
+  hv: "Hyper-V-isolated\nutility VM"
+}
+
+app: Windows application process
+
+cli -> eng: Docker API
+eng -> hcs: Windows container APIs
+hcs -> modes.p
+hcs -> modes.hv
+modes.p -> app
+modes.hv -> app
 ```
 
 Không dùng Linux paths như `/proc/<pid>/ns`, `/sys/fs/cgroup` hoặc `/var/lib/docker/overlay2` để chẩn đoán Windows containers. Dùng Docker inspect/events, Windows Event Logs, HCS/network tooling và Microsoft runbook.

@@ -9,36 +9,31 @@ Dùng một từ “runtime” cho mọi layer làm troubleshooting mơ hồ. Tr
 
 ## Bản đồ stack Docker trên Linux
 
-```text
-Docker CLI / SDK
-        │ Docker API
-        ▼
-dockerd
-  ├── Docker objects, auth, networking, volumes
-  ├── image/reference và API compatibility
-  └── yêu cầu container lifecycle
-        │
-        ▼
-containerd
-  ├── content/image metadata
-  ├── snapshotter
-  ├── task lifecycle
-  └── runtime/shim integration
-        │
-        ▼
-containerd shim
-  ├── giữ runtime/process I/O và lifecycle boundary
-  └── gọi OCI runtime
-        │
-        ▼
-runc (default OCI runtime)
-  ├── đọc OCI bundle/config
-  ├── namespaces, mounts, cgroups
-  ├── capabilities, seccomp, LSM context
-  └── tạo/khởi động process
-        │
-        ▼
-Application process dùng host kernel
+```d2 title="Bản đồ stack runtime của Docker trên Linux"
+direction: down
+
+cli: "Docker CLI / SDK"
+
+dockerd: "dockerd" {
+  desc: "Docker objects, auth, networking, volumes\nImage / reference và API compatibility\nYêu cầu container lifecycle"
+}
+
+ctrd: "containerd" {
+  desc: "Content / image metadata · Snapshotter\nTask lifecycle · Runtime / shim integration"
+}
+
+shim: "containerd shim" {
+  desc: "Giữ runtime / process I/O và lifecycle boundary\nGọi OCI runtime"
+}
+
+runc: "runc (default OCI runtime)" {
+  desc: "Đọc OCI bundle / config · Namespaces, mounts, cgroups\nCapabilities, seccomp, LSM context · Tạo / khởi động process"
+}
+
+app: "Application process dùng host kernel"
+
+cli -> dockerd: Docker API
+dockerd -> ctrd -> shim -> runc -> app
 ```
 
 Docker documentation hiện nêu Engine dùng containerd cho container lifecycle và containerd mặc định dùng `runc`. Component/version/default có thể thay đổi; lấy `docker info`, package inventory và daemon logs trên host thực tế làm evidence.
@@ -230,14 +225,15 @@ Một số daemon settings reload được, số khác cần restart. Theo docs 
 
 Kubernetes kubelet giao tiếp với runtime qua Container Runtime Interface (CRI). Containerd có CRI plugin/integration; CRI-O là một CRI runtime khác. `runc` hoặc runtime thấp hơn vẫn có thể thực hiện OCI container creation bên dưới.
 
-```text
-Kubernetes kubelet
-       │ CRI
-       ▼
-containerd / CRI-O
-       │ runtime handler
-       ▼
-runc / gVisor / Kata / ...
+```d2 title="Kiến trúc tích hợp container runtime qua CRI trên Kubernetes"
+direction: down
+
+kubelet: Kubernetes kubelet
+cri: "containerd / CRI-O"
+oci: "runc / gVisor / Kata / ..."
+
+kubelet -> cri: CRI
+cri -> oci: runtime handler
 ```
 
 Docker Engine không còn là CRI runtime integration mặc định kiểu dockershim cũ trong Kubernetes hiện đại, nhưng Docker-built OCI-compatible images vẫn chạy qua CRI runtime nếu platform/content tương thích.

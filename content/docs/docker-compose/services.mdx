@@ -5,13 +5,27 @@ description: "Thiết kế service trong Compose từ image/build, process, port
 
 Service là định nghĩa trừu tượng của một workload có thể create, replace hoặc scale độc lập. Container chỉ là runtime instance của service. Compose áp dụng cùng service configuration cho các replica, đồng thời gắn project/service labels để quản lý chúng như một nhóm.
 
-```mermaid
-flowchart TD
-    S[service: api] --> I[image + command]
-    S --> R[runtime config]
-    S --> M[mounts + networks]
-    S --> C1[api-1]
-    S --> C2[api-2]
+```d2 title="Một định nghĩa service trong Compose và các replica container"
+direction: down
+
+svc: "service: api"
+spec: "Cấu hình template" {
+  direction: right
+  img: "image + command"
+  rt: runtime config
+  mnt: "mounts + networks"
+}
+replicas: "Instances" {
+  direction: right
+  c1: api-1
+  c2: api-2
+}
+
+svc -> spec.img
+svc -> spec.rt
+svc -> spec.mnt
+svc -> replicas.c1
+svc -> replicas.c2
 ```
 
 ## `image` và `build`

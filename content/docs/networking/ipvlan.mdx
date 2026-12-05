@@ -5,11 +5,17 @@ description: "Tích hợp container vào underlay bằng IPvlan L2 hoặc L3, d�
 
 IPvlan gắn endpoint container vào một parent interface mà không cần Linux bridge. Khác Macvlan, nhiều endpoint dùng MAC của parent ở external network, giúp giảm số MAC mà switch phải học.
 
-```mermaid
-flowchart LR
-    C1[Container<br/>IP 192.168.20.10] --> P[Parent eth0<br/>một MAC]
-    C2[Container<br/>IP 192.168.20.11] --> P
-    P --> U[Switch hoặc router underlay]
+```d2 title="Mô hình IPvlan dùng chung một MAC trên parent interface"
+direction: right
+
+c1: "Container\nIP 192.168.20.10"
+c2: "Container\nIP 192.168.20.11"
+parent: "Parent eth0\nmột MAC"
+underlay: Switch hoặc router underlay
+
+c1 -> parent
+c2 -> parent
+parent -> underlay
 ```
 
 IPvlan là integration với physical network, không phải “bridge nhanh hơn” để thay thế mặc định. Operator phải sở hữu IP plan, VLAN, route và external policy.

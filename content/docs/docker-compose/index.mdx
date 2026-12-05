@@ -5,15 +5,28 @@ description: "Hiểu project model của Docker Compose và quản lý một ứ
 
 Docker Compose biến cấu hình của một ứng dụng nhiều container thành **application model** có thể kiểm tra và chạy lặp lại. Thay vì ghi nhớ chuỗi `docker run`, `docker network create` và `docker volume create`, bạn khai báo services, networks, volumes, configs và secrets trong YAML rồi để Compose đối chiếu model đó với Docker Engine.
 
-```mermaid
-flowchart LR
-    Y[compose.yaml] --> C[docker compose]
-    E[Shell / .env] --> C
-    C --> M[Resolved application model]
-    M --> S[Service containers]
-    M --> N[Networks]
-    M --> V[Volumes]
-    M --> F[Configs / secrets]
+```d2 title="Docker Compose phân giải file cấu hình thành các tài nguyên"
+direction: right
+
+yaml_file: compose.yaml
+env_src: "Shell / .env"
+compose: docker compose
+model: Resolved application model
+resources: "Tài nguyên được tạo" {
+  direction: down
+  services: Service containers
+  networks: Networks
+  volumes: Volumes
+  configs: "Configs / secrets"
+}
+
+yaml_file -> compose
+env_src -> compose
+compose -> model
+model -> resources.services
+model -> resources.networks
+model -> resources.volumes
+model -> resources.configs
 ```
 
 <Callout type="warn" title="Mental model quan trọng">

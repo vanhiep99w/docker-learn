@@ -7,9 +7,23 @@ Registry garbage collection (GC) giải phóng blob không còn được manifes
 
 ## Tại sao xóa tag chưa giải phóng dung lượng?
 
-```text
-Tag A ──> Manifest 1 ──> Layer X, Layer Y
-Tag B ──> Manifest 2 ──> Layer X, Layer Z
+```d2 title="Hai manifest chia sẻ chung layer khiến việc xóa một tag chưa giải phóng layer chung"
+direction: right
+
+ta: Tag A
+tb: Tag B
+m1: Manifest 1
+m2: Manifest 2
+lx: "Layer X (dùng chung)"
+ly: Layer Y
+lz: Layer Z
+
+ta -> m1
+tb -> m2
+m1 -> lx
+m1 -> ly
+m2 -> lx
+m2 -> lz
 ```
 
 Nếu xóa Tag B và Manifest 2:
@@ -28,13 +42,20 @@ GC của Distribution hoạt động theo hai pha:
 1. **Mark**: quét manifest còn tồn tại và xây tập digest phải giữ.
 2. **Sweep**: quét blob; xóa blob không nằm trong mark set.
 
-```mermaid
-flowchart LR
-    M[Scan manifests] --> S[Mark set: blob còn reachable]
-    B[Scan all blobs] --> C{Digest trong mark set?}
-    S --> C
-    C -->|Có| K[Giữ]
-    C -->|Không| D[Xóa]
+```d2 title="Thuật toán mark-and-sweep của Registry garbage collection"
+direction: right
+
+scan_m: Scan manifests
+mark: "Mark set:\nblob còn reachable"
+scan_b: Scan all blobs
+chk: "Digest trong\nmark set?" {shape: diamond}
+keep: Giữ
+del: Xóa
+
+scan_m -> mark -> chk
+scan_b -> chk
+chk -> keep: Có
+chk -> del: Không
 ```
 
 Đây là **stop-the-world GC** về mặt write safety. Nếu client upload manifest/layer trong lúc mark đang chạy, blob mới chưa được manifest hiện tại mark có thể bị sweep, làm image vừa push bị hỏng.

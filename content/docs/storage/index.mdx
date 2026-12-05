@@ -5,15 +5,24 @@ description: "Hiểu nơi Docker lưu image layer, writable layer và dữ liệ
 
 Filesystem mà process nhìn thấy trong container là kết quả ghép nhiều nguồn dữ liệu. Image cung cấp các layer chỉ đọc; mỗi container có một writable layer riêng; các mount có thể che một phần filesystem đó bằng dữ liệu nằm ngoài lifecycle của container.
 
-```mermaid
-flowchart TB
-    P[Process trong container] --> F[Filesystem view]
-    F --> M{Path có mount?}
-    M -->|Không| W[Container writable layer]
-    W --> I[Read-only image layers]
-    M -->|volume| V[(Docker-managed volume)]
-    M -->|bind| B[(Host path)]
-    M -->|tmpfs| T[(Host memory / swap)]
+```d2 title="Cơ chế định tuyến đường dẫn filesystem trong container"
+direction: down
+
+proc: Process trong container
+fs: Filesystem view
+q_mount: "Path có mount?" {shape: diamond}
+writable: Container writable layer
+img_layers: Read-only image layers
+vol: Docker-managed volume {shape: cylinder}
+bind: Host path {shape: cylinder}
+tmpfs: "Host memory / swap" {shape: cylinder}
+
+proc -> fs -> q_mount
+q_mount -> writable: Không
+writable -> img_layers
+q_mount -> vol: volume
+q_mount -> bind: bind
+q_mount -> tmpfs: tmpfs
 ```
 
 <Callout type="warn" title="Quy tắc quan trọng">
@@ -50,12 +59,17 @@ Mount vào một directory đã có file trong image sẽ **obscure** các file 
 
 Named volume rỗng là trường hợp đặc biệt: Docker mặc định copy nội dung sẵn có tại target trong image vào volume mới. Bind mount và tmpfs không có bước copy này. Có thể tắt việc copy cho volume bằng `volume-nocopy`.
 
-```text
-Image có /app/default.conf
-          │
-          ├── không mount ──> thấy default.conf
-          ├── bind ./config:/app ──> thấy nội dung ./config
-          └── volume rỗng:/app ──> Docker seed default.conf vào volume
+```d2 title="Hành vi của mount đối với dữ liệu có sẵn trong image"
+direction: right
+
+img: "Image có /app/default.conf"
+m1: "thấy default.conf"
+m2: "thấy nội dung ./config"
+m3: "Docker seed default.conf\nvào volume"
+
+img -> m1: không mount
+img -> m2: "bind ./config:/app"
+img -> m3: "volume rỗng:/app"
 ```
 
 ## Lab: quan sát ba lifecycle

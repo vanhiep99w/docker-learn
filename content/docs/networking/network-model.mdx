@@ -5,15 +5,21 @@ description: "Mô hình Docker network từ network namespace, endpoint và sand
 
 Docker network object không phải một “switch ảo” giống nhau trên mọi platform. Nó là contract để driver tạo connectivity; implementation thực tế phụ thuộc driver, host OS, Docker Desktop VM, rootless mode và firewall backend.
 
-```mermaid
-flowchart LR
-    P[Process và sockets] --> S[Network namespace / sandbox]
-    S --> E1[Endpoint eth0]
-    S --> E2[Endpoint eth1]
-    E1 --> N1[frontend network]
-    E2 --> N2[backend network]
-    N1 --> D1[bridge / overlay / plugin]
-    N2 --> D2[bridge / ipvlan / plugin]
+```d2 title="Mô hình CNM: sandbox, endpoint, network và driver"
+direction: right
+
+proc: "Process và sockets"
+sandbox: "Network namespace /\nsandbox"
+eth0: Endpoint eth0
+eth1: Endpoint eth1
+fe_net: frontend network
+be_net: backend network
+fe_drv: "bridge / overlay /\nplugin"
+be_drv: "bridge / ipvlan /\nplugin"
+
+proc -> sandbox
+sandbox -> eth0 -> fe_net -> fe_drv
+sandbox -> eth1 -> be_net -> be_drv
 ```
 
 ## Namespace, network và endpoint
@@ -32,15 +38,62 @@ Một container có thể có nhiều endpoint trên nhiều network. Container 
 
 ## Luồng packet trên user-defined bridge
 
-```mermaid
-flowchart LR
-    A[app trong container] --> R[route trong netns]
-    R --> V[veth]
-    V --> B[Linux bridge]
-    B --> F[host forwarding/firewall]
-    F -->|cùng bridge| C[peer container]
-    F -->|outbound| N[masquerade / external NIC]
-    X[external client] -->|host published port| F
+```d2 mode=flow layout=dagre title="Luồng packet trên user-defined bridge (Cùng bridge, Outbound NAT, Inbound)"
+# @flow
+# scenarios:
+#   - id: same-bridge
+#     label: Cùng bridge tới peer
+#     steps:
+#       - edge: "(app -> veth)[0]"
+#         description: Ứng dụng trong container gửi packet theo route bảng netns ra cặp veth.
+#       - edge: "(veth -> bridge)[0]"
+#         description: Đầu veth phía host gắn vào Linux bridge của user-defined network.
+#       - edge: "(bridge -> fwd)[0]"
+#         description: Packet đi qua tầng forwarding / firewall trên host.
+#       - edge: "(fwd -> peer)[0]"
+#         description: Gói tin được chuyển thẳng tới peer container nằm cùng bridge.
+#   - id: outbound
+#     label: Outbound qua NAT
+#     steps:
+#       - edge: "(app -> veth)[0]"
+#         description: Ứng dụng gửi request ra ngoài subnet container theo default route qua veth.
+#       - edge: "(veth -> bridge)[0]"
+#         description: Packet đi vào Linux bridge đóng vai trò gateway.
+#       - edge: "(bridge -> fwd)[0]"
+#         description: Host kernel kiểm tra bảng định tuyến và luật FORWARD.
+#       - edge: "(fwd -> nat)[0]"
+#         description: Host thực hiện masquerade (SNAT) rồi đẩy gói tin ra external NIC.
+#   - id: inbound
+#     label: Inbound published port
+#     steps:
+#       - edge: "(ext_client -> fwd)[0]"
+#         description: External client kết nối vào host published port và đi qua DNAT/firewall.
+#       - edge: "(fwd -> bridge)[0]"
+#         description: Sau DNAT, gói tin được chuyển xuống Linux bridge.
+#       - edge: "(bridge -> veth)[0]"
+#         description: Bridge đẩy frame qua đầu veth tương ứng với container đích.
+#       - edge: "(veth -> app)[0]"
+#         description: Gói tin tới đúng socket của ứng dụng bên trong network namespace.
+# @endflow
+direction: down
+
+app: "app trong container\n(netns route)"
+veth: veth pair
+bridge: Linux bridge
+fwd: "host forwarding /\nfirewall"
+peer: peer container
+nat: "masquerade /\nexternal NIC"
+ext_client: external client
+
+app -> veth: egress
+veth -> bridge: L2 frame
+bridge -> fwd: forward
+fwd -> peer: cùng bridge
+fwd -> nat: outbound NAT
+ext_client -> fwd: published port
+fwd -> bridge: DNAT inbound {style.stroke-dash: 4}
+bridge -> veth: to container {style.stroke-dash: 4}
+veth -> app: deliver {style.stroke-dash: 4}
 ```
 
 Đây là mental model cho Linux Engine rootful phổ biến, không phải API guarantee. Không hard-code tên `veth`, bridge `br-*` hay chain nội bộ vào automation trừ khi bạn đang vận hành integration phụ thuộc rõ ràng vào implementation đó.

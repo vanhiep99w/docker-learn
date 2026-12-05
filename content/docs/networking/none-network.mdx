@@ -5,11 +5,19 @@ description: "Cô lập container khỏi Docker networks bằng --network none, 
 
 `--network none` tạo container có network namespace riêng nhưng không nối endpoint vào network nào. Container chỉ có loopback IPv4; Docker không cấu hình external interface, default route hay embedded DNS cho service discovery.
 
-```text
-Process -> loopback 127.0.0.1
-        X không có eth0
-        X không có default route
-        X không có peer Docker network
+```d2 title="Môi trường mạng bị cô lập trong chế độ --network none"
+direction: right
+
+proc: Process
+lo: "loopback 127.0.0.1"
+no_eth: "Không có eth0"
+no_rt: "Không có default route"
+no_peer: "Không có peer Docker network"
+
+proc -> lo: chỉ có loopback
+proc -> no_eth: "✕" {style.stroke-dash: 4}
+proc -> no_rt: "✕" {style.stroke-dash: 4}
+proc -> no_peer: "✕" {style.stroke-dash: 4}
 ```
 
 ## `none` giải quyết điều gì?

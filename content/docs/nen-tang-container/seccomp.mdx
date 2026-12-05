@@ -11,16 +11,19 @@ Seccomp trả lời **“process được gọi syscall nào với điều kiệ
 
 Application thường gọi library, rồi library phát sinh syscall:
 
-```text
-Application
-    │ open(), socket(), clone(), mount()...
-    ▼
-libc / language runtime
-    │ syscall instruction
-    ▼
-seccomp filter
-    ├── allow → kernel tiếp tục xử lý capability, LSM, permission...
-    └── deny  → errno, kill, trap, log hoặc user notification tùy action
+```d2 title="Seccomp lọc syscall trước khi kernel xử lý tiếp"
+direction: down
+
+app: Application
+libc: "libc / language runtime"
+sec: seccomp filter {shape: diamond}
+allow: "Kernel tiếp tục xử lý\ncapability, LSM, permission..."
+deny: "errno, kill, trap, log hoặc\nuser notification tùy action"
+
+app -> libc: "open(), socket(), clone(), mount()..."
+libc -> sec: syscall instruction
+sec -> allow: allow
+sec -> deny: deny
 ```
 
 Một syscall được seccomp cho phép vẫn có thể bị capability hoặc AppArmor/SELinux từ chối. Ngược lại, process có capability phù hợp vẫn không qua được syscall bị seccomp chặn. Đây là lý do lỗi `EPERM`/`Operation not permitted` cần chẩn đoán theo nhiều layer.

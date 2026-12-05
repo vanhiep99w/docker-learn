@@ -9,23 +9,17 @@ Trong bài thực hành này, bạn sẽ chạy một web application có sẵn 
 
 Luồng request sẽ có dạng:
 
-```text
-┌──────────────────────────────┐
-│           Browser            │
-└──────────────┬───────────────┘
-               │ HTTP http://localhost:8080
-               ▼
-┌──────────────────────────────┐
-│ Docker host 127.0.0.1:8080   │
-└──────────────┬───────────────┘
-               │ published port
-               ▼
-┌──────────────────────────────┐
-│ Container port 80            │
-├──────────────────────────────┤
-│ Web process                  │
-│ docker/welcome-to-docker     │
-└──────────────────────────────┘
+```d2 title="Đường đi request từ browser qua published port vào container"
+direction: down
+
+browser: Browser
+host: "Docker host 127.0.0.1:8080"
+ctr: "Container port 80" {
+  web: "Web process\ndocker/welcome-to-docker"
+}
+
+browser -> host: "HTTP http://localhost:8080"
+host -> ctr: published port
 ```
 
 Bạn sẽ tạo một container tên `welcome-docker`. Tên cố định làm các command sau dễ đọc và giúp nhận biết lỗi name conflict.
@@ -48,30 +42,43 @@ Nếu chưa cài, chuyển đến [Cài đặt và môi trường](/docs/cai-dat
 
 ## Bước 1: Xác minh client và daemon
 
-Chạy:
+Chạy kiểm tra `docker version` và `docker context show` để chắc chắn CLI kết nối được tới đúng daemon local (output bên dưới là minh họa rút gọn; tên product và số phiên bản thay đổi theo nền tảng):
 
-```bash
-docker version
-```
+```terminal-session
+title: Xác minh Docker Client, Server và context hiện tại
+context:
+  kind: local
+steps:
+  - id: version
+    title: Kiểm tra cả Client và Server
+    command: docker version
+    description: Environment sẵn sàng phải trả về cả hai phần Client và Server, không có lỗi kết nối tới Docker daemon.
+    outputs:
+      - stream: stdout
+        text: |-
+          Client: Docker Engine - Community
+           Version: 28.x
+           Context: default
 
-Environment sẵn sàng phải trả về thông tin của cả **Client** và **Server**. Output minh họa rút gọn:
-
-```text
-Client: Docker Engine - Community
- Version: ...
- Context: ...
-
-Server: Docker Engine - Community
- Engine:
-  Version: ...
-```
-
-Tên product và field có thể khác trên Docker Desktop. Dấu hiệu quan trọng là phần Server đọc được, không có lỗi kiểu “Cannot connect to the Docker daemon”.
-
-Kiểm tra context daemon đích:
-
-```bash
-docker context show
+          Server: Docker Engine - Community
+           Engine:
+            Version: 28.x
+        annotations:
+          - id: server-ok
+            title: Phần Server phản hồi
+            description: Xác nhận daemon đang chạy và tài khoản hiện tại có quyền gọi Engine API.
+            ranges: [[5, 7]]
+    expected: Đọc được cả Client và Server version mà không gặp lỗi permission hay connection refused.
+    exitCode: 0
+  - id: context
+    title: Kiểm tra daemon đích
+    command: docker context show
+    description: Nếu context trỏ tới remote host, các lệnh run và publish port sẽ chạy trên máy đó thay vì máy local.
+    outputs:
+      - stream: stdout
+        text: default
+    expected: Hiển thị context local (ví dụ default hoặc desktop-linux).
+    exitCode: 0
 ```
 
 Trong môi trường học local, context thường là context local do Engine hoặc Desktop cung cấp. Nếu context trỏ tới remote host, các bước tiếp theo sẽ chạy và publish port trên remote host chứ không phải laptop của bạn.
@@ -133,20 +140,23 @@ Output là JSON array hoặc `[]` tùy image source/state. Không copy digest mi
 
 ## Bước 4: Tạo và chạy container
 
-Chạy web container ở detached mode:
+Chạy web container ở detached mode (chọn shell tương ứng với máy của bạn):
 
+<Tabs items={['Bash / zsh (Linux, macOS)', 'PowerShell (Windows)']}>
+  <Tab value="Bash / zsh (Linux, macOS)">
 ```bash
 docker run --name welcome-docker \
   --detach \
   --publish 127.0.0.1:8080:80 \
   docker/welcome-to-docker
 ```
-
-PowerShell có thể chạy command trên một dòng:
-
+  </Tab>
+  <Tab value="PowerShell (Windows)">
 ```powershell
 docker run --name welcome-docker --detach --publish 127.0.0.1:8080:80 docker/welcome-to-docker
 ```
+  </Tab>
+</Tabs>
 
 Nếu thành công, CLI in container ID. Các option quyết định behavior:
 
@@ -340,28 +350,16 @@ docker image rm docker/welcome-to-docker
 
 Bạn đã đi qua lifecycle:
 
-```text
-┌──────────────────────────────────────────┐
-│ Pull image                               │
-└────────────────────┬─────────────────────┘
-                     ▼
-┌──────────────────────────────────────────┐
-│ Create + start container (`docker run`)  │
-└────────────────────┬─────────────────────┘
-                     ▼
-┌──────────────────────────────────────────┐
-│ Inspect state + request + logs           │
-└────────────────────┬─────────────────────┘
-                     ▼
-┌──────────────────────────────────────────┐
-│ Stop → start lại cùng container          │
-└────────────────────┬─────────────────────┘
-                     ▼
-┌──────────────────────────────────────────┐
-│ Stop + remove container                  │
-├──────────────────────────────────────────┤
-│ Image vẫn tồn tại cho đến khi được xóa   │
-└──────────────────────────────────────────┘
+```d2 title="Vòng đời container qua bài lab đầu tiên"
+direction: down
+
+s1: Pull image
+s2: "Create + start container (docker run)"
+s3: "Inspect state + request + logs"
+s4: "Stop → start lại cùng container"
+s5: "Stop + remove container\n(Image vẫn tồn tại cho đến khi được xóa)"
+
+s1 -> s2 -> s3 -> s4 -> s5
 ```
 
 Các boundary cần ghi nhớ:

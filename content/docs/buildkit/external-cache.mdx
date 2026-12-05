@@ -5,14 +5,86 @@ description: "Thiết kế cache-from và cache-to cho CI bằng inline, registr
 
 Mỗi builder có internal cache riêng. Điều này hiệu quả trên máy developer hoặc remote builder bền vững, nhưng CI runner ephemeral thường bắt đầu với cache rỗng. **External cache** cho phép export build record/layer tới một backend rồi import ở lần build khác.
 
-```mermaid
-flowchart LR
-    A[CI runner A] -->|cache-to| C[(Registry / GHA / local cache)]
-    C -->|cache-from| B[CI runner B]
-    B --> R[(Image registry)]
+```d2 title="Chia sẻ BuildKit external cache giữa các CI runner"
+direction: right
+
+runner_a: CI runner A
+cache: "Registry / GHA /\nlocal cache" {shape: cylinder}
+runner_b: CI runner B
+registry: Image registry {shape: cylinder}
+
+runner_a -> cache: cache-to
+cache -> runner_b: cache-from
+runner_b -> registry
 ```
 
 Cache là output phụ để tăng tốc. Image release và cache reference phải có lifecycle, quyền và naming riêng.
+
+Biểu đồ thời gian minh họa cách BuildKit giải quyết song song nhiều stage và hưởng lợi khi import được external cache trên CI runner mới (giá trị tổng hợp để minh họa sự khác biệt giữa các pha, không phải benchmark):
+
+```span-waterfall
+title: Minh họa CI runner nhận external cache và chạy song song nhiều stage
+unit: s
+provenance:
+  kind: illustrative
+  description: Thời lượng tổng hợp minh họa cấu trúc pha import/solve/export của BuildKit trên ephemeral CI runner, không phải benchmark đo thực tế.
+spans:
+  - id: ci-build
+    name: docker buildx build (--cache-from / --cache-to)
+    service: buildx
+    start: 0
+    duration: 42
+    status: ok
+  - id: import-cache
+    parent: ci-build
+    name: Import external cache metadata
+    service: registry-cache
+    start: 0
+    duration: 4
+    status: ok
+    attributes: '{"cache.mode":"max"}'
+  - id: stage-deps
+    parent: ci-build
+    name: Stage deps (CACHED từ external cache)
+    service: buildkit
+    start: 4
+    duration: 3
+    status: ok
+    attributes: '{"cached":true}'
+  - id: stage-lint
+    parent: ci-build
+    name: Stage lint (chạy song song với build)
+    service: buildkit
+    start: 7
+    duration: 12
+    status: ok
+  - id: stage-compile
+    parent: ci-build
+    name: Stage compile (chạy lại do source thay đổi)
+    service: buildkit
+    start: 7
+    duration: 21
+    status: ok
+  - id: export-image
+    parent: ci-build
+    name: Export & push image layers
+    service: registry
+    start: 28
+    duration: 8
+    status: ok
+  - id: export-cache
+    parent: ci-build
+    name: Export cache-to (chỉ push blob mới)
+    service: registry-cache
+    start: 36
+    duration: 6
+    status: ok
+annotations:
+  - id: parallel-stages
+    span: stage-lint
+    title: BuildKit thực thi song song các nhánh độc lập
+    description: Stage lint và stage compile cùng bắt đầu ở giây 7 vì đều chỉ phụ thuộc stage deps. Không cộng tổng thời gian các span song song thành wall time.
+```
 
 ## Cú pháp cơ bản
 

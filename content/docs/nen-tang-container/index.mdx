@@ -11,22 +11,30 @@ Phần này xây mental model từ kernel lên Docker. Sau khi hoàn thành, b�
 
 Sơ đồ sau chỉ thể hiện control flow chính trên một Linux Docker host:
 
-```text
-Docker CLI
-    │ Docker API
-    ▼
-dockerd
-    │ chuẩn bị image, network, mount và runtime config
-    ▼
-containerd ── snapshotter / content store
-    │ quản lý lifecycle
-    ▼
-OCI runtime, thường là runc
-    │ clone/unshare, mount, cgroup, capability, seccomp, exec
-    ▼
-Process ứng dụng
-    │
-    └── dùng chung Linux kernel với host
+```d2 title="Sự phối hợp giữa Docker CLI, dockerd, containerd, runc và Linux kernel"
+direction: down
+
+cli: Docker CLI
+dockerd: dockerd
+
+ctrd_row: "" {
+  direction: right
+  style.stroke: transparent
+  style.fill: transparent
+  ctrd: containerd
+  store: "snapshotter /\ncontent store" {shape: cylinder}
+  ctrd <-> store
+}
+
+runc: "OCI runtime (thường là runc)"
+app: Process ứng dụng
+kernel: "Linux kernel dùng chung với host"
+
+cli -> dockerd: Docker API
+dockerd -> ctrd_row.ctrd: "chuẩn bị image, network, mount và runtime config"
+ctrd_row.ctrd -> runc: quản lý lifecycle
+runc -> app: "clone/unshare, mount, cgroup, capability, seccomp, exec"
+app -> kernel
 ```
 
 Không layer nào trong sơ đồ tự tạo ra mọi đặc tính của container:

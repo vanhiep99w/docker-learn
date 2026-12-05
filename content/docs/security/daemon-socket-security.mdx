@@ -5,11 +5,17 @@ description: "Bảo vệ Docker daemon API như quyền quản trị host: kiể
 
 Docker client điều khiển daemon qua API. Trên rootful Engine, actor có quyền tạo container thường có thể bind mount `/`, truy cập device hoặc chạy privileged container; vì vậy quyền ghi vào Docker socket gần tương đương quyền `root` trên host.
 
-```text
-Docker CLI / Compose / SDK
-            │ API
-            ▼
- /var/run/docker.sock ──> dockerd ──> containerd/runc ──> host kernel
+```d2 title="Chuỗi đặc quyền từ Docker socket đến host kernel"
+direction: down
+
+cli: "Docker CLI / Compose / SDK"
+sock: "/var/run/docker.sock"
+dockerd: dockerd
+rt: "containerd / runc"
+kernel: host kernel
+
+cli -> sock: API
+sock -> dockerd -> rt -> kernel
 ```
 
 <Callout type="error" title="Socket là control plane">

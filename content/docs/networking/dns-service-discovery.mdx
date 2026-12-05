@@ -5,14 +5,16 @@ description: "Dùng Docker embedded DNS, container name và network-scoped alias
 
 Service discovery tách **identity ổn định** khỏi endpoint IP có thể đổi khi container recreate. Trên user-defined network, Docker embedded DNS resolve container name và network alias cho peers cùng network.
 
-```mermaid
-sequenceDiagram
-    participant App as web container
-    participant DNS as Docker DNS 127.0.0.11
-    participant API as api endpoint
-    App->>DNS: Query api
-    DNS-->>App: IP trong shared network
-    App->>API: TCP tới api:8080
+```d2 title="Phân giải tên dịch vụ qua Docker embedded DNS 127.0.0.11"
+shape: sequence_diagram
+
+app: web container
+dns: "Docker DNS 127.0.0.11"
+api: api endpoint
+
+app -> dns: Query api
+dns -> app: IP trong shared network {style.stroke-dash: 4}
+app -> api: "TCP tới api:8080"
 ```
 
 ## Default bridge và custom network

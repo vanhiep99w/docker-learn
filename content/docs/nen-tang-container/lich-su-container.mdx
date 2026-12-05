@@ -9,24 +9,17 @@ Nhìn lịch sử theo **vấn đề được giải quyết** hữu ích hơn g
 
 ## Dòng phát triển tổng quát
 
-```text
-Filesystem view
-chroot
-   │
-   ├── OS-level virtualization
-   │   FreeBSD Jails · Solaris Zones · Linux VServer/OpenVZ
-   │
-   ├── Linux kernel primitives
-   │   namespaces · cgroups · capabilities · LSM · seccomp
-   │
-   ├── Linux container tooling
-   │   LXC và các tool/runtime khác
-   │
-   ├── Product workflow
-   │   Docker: image + registry + API + CLI + build/run UX
-   │
-   └── Open standards và component hóa
-       OCI specs · runc · containerd · CRI ecosystem
+```d2 title="Dòng phát triển tổng quát của công nghệ container"
+direction: down
+
+s1: "1. Filesystem view\nchroot"
+s2: "2. OS-level virtualization\nFreeBSD Jails · Solaris Zones · Linux VServer / OpenVZ"
+s3: "3. Linux kernel primitives\nnamespaces · cgroups · capabilities · LSM · seccomp"
+s4: "4. Linux container tooling\nLXC và các tool / runtime khác"
+s5: "5. Product workflow\nDocker: image + registry + API + CLI + build/run UX"
+s6: "6. Open standards và component hóa\nOCI specs · runc · containerd · CRI ecosystem"
+
+s1 -> s2 -> s3 -> s4 -> s5 -> s6
 ```
 
 Các nhánh chồng lấp theo thời gian. Sơ đồ không ngụ ý một project trực tiếp kế thừa toàn bộ project đứng trước, mà cho thấy abstraction ngày càng được ghép đầy đủ hơn.
@@ -54,11 +47,21 @@ So với một filesystem jail đơn giản, các hệ thống đó bổ sung nh
 
 Mental model cốt lõi hình thành ở đây là:
 
-```text
-Một kernel
-├── Environment A: process + filesystem + network view riêng
-├── Environment B: process + filesystem + network view riêng
-└── Host/global resources được policy và resource control bảo vệ
+```d2 title="Mô hình OS-level virtualization dùng chung một kernel"
+direction: right
+
+kernel: Một kernel
+
+envs: "Các môi trường cô lập trên cùng kernel" {
+  direction: down
+  e1: "Environment A: process + filesystem + network view riêng"
+  e2: "Environment B: process + filesystem + network view riêng"
+  e3: "Host / global resources được bảo vệ bởi policy và resource control"
+}
+
+kernel -> envs.e1
+kernel -> envs.e2
+kernel -> envs.e3
 ```
 
 Trade-off cũng rõ hơn: mật độ và startup tốt hơn VM, nhưng mọi environment cùng đặt niềm tin vào một kernel và isolation implementation.
@@ -107,14 +110,24 @@ Docker được public/open-source năm 2013 và làm container dễ tiếp cậ
 - CLI với object model image/container/network/volume;
 - naming và developer experience nhất quán.
 
-```text
-Source + Dockerfile
-        │ build
-        ▼
-      Image ── push/pull ── Registry
-        │ run + runtime configuration
-        ▼
-     Container process
+```d2 title="Workflow Build–Ship–Run mà Docker phổ biến"
+direction: down
+
+src: "Source + Dockerfile"
+
+mid: "" {
+  direction: right
+  style.stroke: transparent
+  style.fill: transparent
+  img: Image
+  reg: Registry {shape: cylinder}
+  img <-> reg: "push / pull"
+}
+
+ctr: Container process
+
+src -> mid.img: build
+mid.img -> ctr: "run + runtime configuration"
 ```
 
 Docker khiến image trở thành release artifact thực tế cho nhiều team. Cùng lúc, sự phổ biến đó làm lộ nhu cầu interoperability: image do công cụ A build có thể được runtime B chạy không, lifecycle và bundle cần field nào, registry API nên trao đổi content ra sao?
@@ -141,22 +154,23 @@ OCI không quy định toàn bộ platform behavior. Networking model cấp cao,
 
 Stack container hiện đại thường chia trách nhiệm thành nhiều daemon/tool:
 
-```text
-Engine hoặc orchestrator
-        │
-        ▼
-High-level runtime, ví dụ containerd
-        │
-        ├── content/image management
-        ├── snapshot lifecycle
-        ├── task lifecycle
-        └── shim integration
-                │
-                ▼
-OCI runtime, ví dụ runc
-                │
-                ▼
-Linux process
+```d2 title="Component hóa runtime stack: Engine, high-level runtime và OCI runtime"
+direction: down
+
+orch: Engine hoặc orchestrator
+
+hlr: "High-level runtime (ví dụ containerd)" {
+  direction: right
+  c1: "Content / image\nmanagement"
+  c2: "Snapshot\nlifecycle"
+  c3: "Task\nlifecycle"
+  c4: "Shim\nintegration"
+}
+
+oci: "OCI runtime (ví dụ runc)"
+proc: Linux process
+
+orch -> hlr -> oci -> proc
 ```
 
 Trong Docker Engine hiện đại, Engine dùng containerd để quản lý container lifecycle và containerd mặc định dùng `runc` làm OCI runtime. Shim giữ đường quản lý runtime/process tách khỏi lifecycle của daemon cấp cao và hỗ trợ các runtime implementation khác.
@@ -167,14 +181,30 @@ Trong Docker Engine hiện đại, Engine dùng containerd để quản lý cont
 
 Trước workflow image, deployment thường là một chuỗi thao tác lên server đang tồn tại:
 
-```text
-Provision server → cài package → copy source → sửa config → restart
+```d2 title="Mô hình release truyền thống thay đổi trực tiếp trên server"
+direction: right
+
+s1: Provision server
+s2: Cài package
+s3: Copy source
+s4: Sửa config
+s5: Restart
+
+s1 -> s2 -> s3 -> s4 -> s5
 ```
 
 Container image thúc đẩy model khác:
 
-```text
-Build artifact → test/scan → push digest → pull → replace workload
+```d2 title="Mô hình release bất biến bằng container image"
+direction: right
+
+s1: Build artifact
+s2: "Test / scan"
+s3: Push digest
+s4: Pull
+s5: Replace workload
+
+s1 -> s2 -> s3 -> s4 -> s5
 ```
 
 Model này giúp artifact promotion và rollback rõ hơn, nhưng không tự bảo đảm reproducibility hay supply-chain security. Tag có thể thay đổi; base image có thể cập nhật; build có thể tải dependency không pin; registry và credential vẫn là trust boundary.

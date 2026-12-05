@@ -5,17 +5,15 @@ description: "Đọc, viết và validate compose.yaml theo Compose Specificatio
 
 Compose file là input để Docker Compose tạo **application model**. YAML bạn viết chưa phải model cuối: Compose còn merge file, interpolate biến, resolve path, normalize short syntax và kiểm tra quan hệ giữa resource.
 
-```text
-YAML files + environment
-          │
-          ▼
- merge → interpolate → resolve paths → normalize → validate
-          │
-          ▼
-  docker compose config
-          │
-          ▼
- Docker Engine resources
+```d2 title="Quá trình phân giải Compose file thành tài nguyên Docker Engine"
+direction: down
+
+inp: "YAML files + environment"
+proc: "merge → interpolate → resolve paths\n→ normalize → validate"
+cfg: docker compose config
+res: Docker Engine resources
+
+inp -> proc -> cfg -> res
 ```
 
 Vì vậy, review `compose.yaml` bằng mắt chưa đủ. `docker compose config` mới hiển thị gần nhất cấu hình Compose sẽ áp dụng.
@@ -49,37 +47,64 @@ services:
     image: ghcr.io/example/api:1.4.2
 ```
 
-Model đầy đủ thường có:
+Model đầy đủ khai báo các top-level elements và cấp phát rõ ràng cho từng service:
 
-```yaml
-name: inventory
+```code-walkthrough
+title: Cấu trúc top-level elements của một compose.yaml hoàn chỉnh
+language: yaml
+snapshots:
+  - id: full-compose
+    title: compose.yaml
+    code: |-
+      name: inventory
 
-services:
-  api:
-    image: ghcr.io/example/api:1.4.2
-    networks: [frontend, backend]
-    volumes:
-      - uploads:/srv/uploads
-    configs:
-      - app_config
-    secrets:
-      - db_password
+      services:
+        api:
+          image: ghcr.io/example/api:1.4.2
+          networks: [frontend, backend]
+          volumes:
+            - uploads:/srv/uploads
+          configs:
+            - app_config
+          secrets:
+            - db_password
 
-networks:
-  frontend: {}
-  backend:
-    internal: true
+      networks:
+        frontend: {}
+        backend:
+          internal: true
 
-volumes:
-  uploads: {}
+      volumes:
+        uploads: {}
 
-configs:
-  app_config:
-    file: ./config/app.yaml
+      configs:
+        app_config:
+          file: ./config/app.yaml
 
-secrets:
-  db_password:
-    file: ./secrets/db-password.txt
+      secrets:
+        db_password:
+          file: ./secrets/db-password.txt
+steps:
+  - id: project-name
+    snapshot: full-compose
+    title: Đặt tên project cố định
+    description: "name: inventory cố định prefix cho container, network và volume thay vì phụ thuộc tên thư mục chứa file."
+    ranges: [[1, 1]]
+  - id: service-grants
+    snapshot: full-compose
+    title: Cấp phát resource ở service level
+    description: Service api phải tham chiếu rõ từng network, volume, config và secret mà nó được phép sử dụng.
+    ranges: [[3, 12]]
+  - id: networks-volumes
+    snapshot: full-compose
+    title: Khai báo topology mạng và named volume
+    description: "backend đặt internal: true để cô lập đường ra ngoài internet; uploads khai báo named volume do Docker quản lý vòng đời."
+    ranges: [[14, 20]]
+  - id: configs-secrets
+    snapshot: full-compose
+    title: Tách riêng cấu hình và dữ liệu nhạy cảm
+    description: configs cho cấu hình không nhạy cảm, secrets cho credential; cả hai được gắn vào container có kiểm soát thay vì hard-code trong image.
+    ranges: [[22, 28]]
 ```
 
 Khai báo top-level chỉ tạo tên logic. Service phải được cấp resource rõ ràng qua `networks`, `volumes`, `configs` hoặc `secrets` ở service level.

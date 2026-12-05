@@ -5,18 +5,20 @@ description: "Hiểu local và plugin volume drivers, scope, driver options, ext
 
 Volume driver quyết định cách Docker provision, mount và remove backend của một volume. Driver mặc định là `local`; plugin driver có thể tích hợp NFS, block storage hoặc dịch vụ storage bên ngoài.
 
-```mermaid
-sequenceDiagram
-    participant Engine as Docker Engine
-    participant Driver as Volume driver
-    participant Backend as Storage backend
-    Engine->>Driver: Create(name, options)
-    Engine->>Driver: Mount(name, container ID)
-    Driver->>Backend: attach / mount
-    Backend-->>Driver: filesystem path
-    Driver-->>Engine: mountpoint
-    Engine->>Engine: bind mount vào container
-    Engine->>Driver: Unmount khi container dừng
+```d2 title="Vòng đời Create, Mount và Unmount của Volume driver"
+shape: sequence_diagram
+
+eng: Docker Engine
+drv: Volume driver
+be: Storage backend
+
+eng -> drv: "Create(name, options)"
+eng -> drv: "Mount(name, container ID)"
+drv -> be: "attach / mount"
+be -> drv: filesystem path {style.stroke-dash: 4}
+drv -> eng: mountpoint {style.stroke-dash: 4}
+eng -> eng: bind mount vào container
+eng -> drv: Unmount khi container dừng
 ```
 
 Application vẫn nhìn thấy một directory. Nhưng latency, availability, consistency và data lifecycle phụ thuộc backend/driver chứ không do Docker volume abstraction bảo đảm.

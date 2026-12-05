@@ -144,15 +144,23 @@ Không dùng `setenforce 0` làm fix production. Permissive mode chỉ phù hợ
 
 ## LSM, seccomp và capability khác nhau
 
-```mermaid
-flowchart LR
-    A[Application] --> S{Syscall được seccomp cho?}
-    S -- yes --> C{UID/capability cho?}
-    C -- yes --> L{LSM policy cho?}
-    L -- yes --> K[Kernel operation]
-    S -- no --> X[Denied]
-    C -- no --> X
-    L -- no --> X
+```d2 title="Thứ tự kiểm soát của seccomp, capability và LSM policy"
+direction: down
+
+app: Application
+q_seccomp: "Syscall được\nseccomp cho?" {shape: diamond}
+q_cap: "UID / capability\ncho?" {shape: diamond}
+q_lsm: "LSM policy cho?" {shape: diamond}
+kernel: Kernel operation
+denied: Denied
+
+app -> q_seccomp
+q_seccomp -> q_cap: yes
+q_seccomp -> denied: no
+q_cap -> q_lsm: yes
+q_cap -> denied: no
+q_lsm -> kernel: yes
+q_lsm -> denied: no
 ```
 
 - seccomp lọc syscall;

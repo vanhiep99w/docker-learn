@@ -5,11 +5,19 @@ description: "Giới hạn syscall container bằng Docker default seccomp profi
 
 Seccomp (secure computing mode) là tính năng Linux kernel lọc syscall mà process được phép gọi. Docker áp default seccomp profile cho container Linux nếu Engine/kernel hỗ trợ, giúp giảm bề mặt kernel có thể tiếp cận.
 
-```text
-Application -> libc -> syscall -> seccomp filter -> Linux kernel
-                                      │
-                                      ├─ allow
-                                      └─ errno / kill / log theo action
+```d2 title="Đường đi syscall từ ứng dụng qua seccomp filter vào Linux kernel"
+direction: down
+
+app: Application
+libc: libc
+sc: syscall
+flt: seccomp filter {shape: diamond}
+kernel: Linux kernel
+deny: "errno / kill / log\ntheo action"
+
+app -> libc -> sc -> flt
+flt -> kernel: allow
+flt -> deny: deny
 ```
 
 Seccomp kiểm soát syscall và đôi khi argument; nó không thay file permission, capability, AppArmor/SELinux, network policy hoặc patch kernel.
@@ -135,13 +143,20 @@ Log availability phụ thuộc profile action, audit config và distro.
 
 Nhiều operation cần cả syscall được allow và capability tương ứng. Ví dụ cho phép `mount` trong seccomp chưa đủ nếu process thiếu `CAP_SYS_ADMIN`; ngược lại cấp capability nhưng seccomp chặn syscall vẫn lỗi.
 
-```mermaid
-flowchart LR
-    P[Process request] --> S{Seccomp allow?}
-    S -- no --> D[Denied]
-    S -- yes --> C{Capability / DAC / LSM allow?}
-    C -- no --> D
-    C -- yes --> K[Kernel performs operation]
+```d2 title="Phối hợp giữa seccomp và capability/DAC/LSM trong kernel"
+direction: down
+
+proc: Process request
+q_sec: "Seccomp allow?" {shape: diamond}
+q_cap: "Capability / DAC /\nLSM allow?" {shape: diamond}
+denied: Denied
+kernel: "Kernel performs\noperation"
+
+proc -> q_sec
+q_sec -> denied: no
+q_sec -> q_cap: yes
+q_cap -> denied: no
+q_cap -> kernel: yes
 ```
 
 Defense in depth này là chủ ý. Không tắt từng lớp cho đến khi app chạy; tìm minimum permission ở mỗi lớp.

@@ -5,12 +5,17 @@ description: "Build và phát hành OCI image cho linux/amd64, linux/arm64 bằn
 
 Multi-platform build tạo nhiều image variant cho các cặp OS/architecture trong một lần build, rồi ghép chúng dưới một OCI image index/manifest list. Khi pull, registry/runtime chọn manifest phù hợp với platform của host.
 
-```mermaid
-flowchart TD
-    T[app:1.4.0 - OCI index] --> A[linux/amd64 manifest]
-    T --> B[linux/arm64 manifest]
-    A --> AL[amd64 config + layers]
-    B --> BL[arm64 config + layers]
+```d2 title="Cấu trúc OCI image index cho multi-platform build"
+direction: down
+
+oci_index: "app:1.4.0 — OCI index"
+amd64_m: "linux/amd64 manifest"
+arm64_m: "linux/arm64 manifest"
+amd64_l: "amd64 config + layers"
+arm64_l: "arm64 config + layers"
+
+oci_index -> amd64_m -> amd64_l
+oci_index -> arm64_m -> arm64_l
 ```
 
 Một container vẫn chia sẻ kernel với host. Multi-platform image không làm binary amd64 tự chạy native trên arm64 và không biến Linux image thành Windows image.

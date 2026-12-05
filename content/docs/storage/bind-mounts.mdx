@@ -5,9 +5,13 @@ description: "Dùng host path trong container một cách có chủ đích, hi�
 
 Bind mount ánh xạ trực tiếp một file hoặc directory trên Docker daemon host vào container. Docker không sở hữu lifecycle của host path đó; host process và container process có thể cùng tác động lên một dữ liệu.
 
-```text
-Host: /srv/app/config ───────> Container: /etc/app
-        operator/tool                  application
+```d2 title="Ánh xạ đường dẫn trực tiếp giữa host và container bằng bind mount"
+direction: right
+
+host: "Host: /srv/app/config\n(operator / tool)"
+ctr: "Container: /etc/app\n(application)"
+
+host -> ctr: bind mount
 ```
 
 ## Khi nào bind mount là lựa chọn đúng?

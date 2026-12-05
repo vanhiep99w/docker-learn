@@ -31,16 +31,25 @@ Trước khi đặt flag, phải trả lời:
 
 ## Storage path quyết định hiệu lực
 
-```mermaid
-flowchart LR
-    P[Process trong container] --> V{Path ghi}
-    V -->|writable layer| O[Storage driver / overlay]
-    V -->|bind mount| F[Host filesystem]
-    V -->|named volume| D[Volume driver]
-    O --> F
-    F --> B[Local block device]
-    D -->|local| F
-    D -->|remote/plugin| R[Network / storage backend]
+```d2 title="Đường đi ghi dữ liệu quyết định hiệu lực giới hạn Block I/O"
+direction: down
+
+proc: Process trong container
+path_q: Path ghi {shape: diamond}
+overlay: "Storage driver /\noverlay"
+host_fs: Host filesystem
+vol_drv: Volume driver
+blk: Local block device
+remote: "Network /\nstorage backend"
+
+proc -> path_q
+path_q -> overlay: writable layer
+path_q -> host_fs: bind mount
+path_q -> vol_drv: named volume
+overlay -> host_fs
+host_fs -> blk
+vol_drv -> host_fs: local
+vol_drv -> remote: "remote / plugin"
 ```
 
 - **Writable layer:** I/O đi qua storage driver, copy-on-write và host filesystem.

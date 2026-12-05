@@ -229,10 +229,34 @@ Pattern an toàn là dùng event như **trigger**, rồi đọc current state b�
 
 Pseudo-flow:
 
-```text
-Receive event → validate type/action → deduplicate by identity
-→ inspect current object → compare desired policy → act idempotently
-→ record result/checkpoint → reconnect from bounded time window
+```d2 title="Pipeline xử lý sự kiện docker events an toàn cho automation"
+direction: down
+
+ingest: "Nhận và lọc sự kiện" {
+  direction: right
+  r: Receive event
+  v: "Validate\ntype / action"
+  d: "Deduplicate\nby identity"
+  r -> v -> d
+}
+
+reconcile: "Đối chiếu và thực thi idempotent" {
+  direction: right
+  i: "Inspect\ncurrent object"
+  c: "Compare\ndesired policy"
+  a: "Act\nidempotently"
+  i -> c -> a
+}
+
+recover: "Ghi nhận và phục hồi" {
+  direction: right
+  rec: "Record result /\ncheckpoint"
+  con: "Reconnect from\nbounded time window"
+  rec -> con
+}
+
+ingest.d -> reconcile.i
+reconcile.a -> recover.rec
 ```
 
 Nếu requirement là guaranteed durable delivery, Docker event stream một mình không cung cấp message broker semantics.

@@ -9,18 +9,27 @@ Buildx không tự build image. Nó chuẩn bị request, gửi build definition
 
 ## Mental model: client, builder và output
 
-```text
-Docker CLI + Buildx
-       |
-       | build request
-       v
-selected builder (một hoặc nhiều node BuildKit)
-       |
-       +--> local image store   (--load)
-       +--> registry            (--push)
-       +--> local artifact      (--output type=local)
-       +--> OCI/Docker archive  (--output type=oci|docker)
-       +--> cache only
+```d2 title="Luồng build từ Buildx client qua builder tới các loại output"
+direction: right
+
+cli: "Docker CLI +\nBuildx"
+builder: "Selected builder\n(BuildKit nodes)"
+
+outputs: "Đầu ra" {
+  direction: down
+  o1: "Local image store\n(--load)"
+  o2: "Registry\n(--push)"
+  o3: "Local artifact\n(--output type=local)"
+  o4: "OCI / Docker archive\n(--output type=oci|docker)"
+  o5: "Cache only"
+}
+
+cli -> builder: build request
+builder -> outputs.o1
+builder -> outputs.o2
+builder -> outputs.o3
+builder -> outputs.o4
+builder -> outputs.o5
 ```
 
 Ba câu hỏi cần trả lời cho mọi command:

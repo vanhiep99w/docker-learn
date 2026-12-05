@@ -35,14 +35,24 @@ Trong automation, luôn ghi full registry/namespace để tránh push nhầm Doc
 
 ## Tag là con trỏ mutable
 
-```text
-api:stable ──> sha256:AAA
+```d2 title="Tag api:stable ban đầu trỏ tới digest sha256:AAA"
+direction: right
+
+tag: "api:stable"
+d1: "sha256:AAA"
+
+tag -> d1
 ```
 
 Publisher có thể push lại:
 
-```text
-api:stable ──> sha256:BBB
+```d2 title="Tag api:stable sau khi push lại trỏ sang digest sha256:BBB"
+direction: right
+
+tag: "api:stable"
+d2: "sha256:BBB"
+
+tag -> d2: sau khi push lại
 ```
 
 Client pull `api:stable` ở hai thời điểm có thể nhận content khác nhau. Tag version như `1.4.2` cũng mutable về mặt giao thức trừ khi registry áp policy immutable; tính “bất biến” thường là quy ước cần được enforce.

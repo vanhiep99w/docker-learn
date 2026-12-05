@@ -5,12 +5,19 @@ description: "Hiểu registry, repository, manifest, blob và luồng phân ph�
 
 Container registry là dịch vụ lưu trữ và phân phối container image cùng các OCI artifact liên quan. Registry không lưu mỗi image như một file tar độc lập: nó quản lý manifest, image index và blob theo digest, nhờ đó nhiều image có thể dùng chung layer mà không lưu hoặc truyền lại dữ liệu giống nhau.
 
-```mermaid
-flowchart LR
-    A[BuildKit / CI] -->|push manifest + blob| R[(Registry)]
-    R -->|pull manifest + blob còn thiếu| D[Developer host]
-    R -->|pull theo digest| P[Production]
-    R --> S[Scanner / signer / policy]
+```d2 title="Vai trò trung tâm của OCI Registry trong phân phối image"
+direction: right
+
+ci: "BuildKit / CI"
+reg: Registry {shape: cylinder}
+dev: Developer host
+prod: Production
+scanner: "Scanner / signer /\npolicy"
+
+ci -> reg: "push manifest + blob"
+reg -> dev: "pull manifest + blob còn thiếu"
+reg -> prod: pull theo digest
+reg -> scanner
 ```
 
 <Callout type="warn" title="Mental model">
@@ -49,45 +56,64 @@ Nếu bỏ registry, Docker mặc định resolve qua Docker Hub. Nếu bỏ tag
 
 Một image đơn platform gồm manifest trỏ tới image config và danh sách layer:
 
-```text
-repository tag
-      │
-      ▼
-manifest digest
-  ├── image config digest
-  ├── layer A digest
-  ├── layer B digest
-  └── layer C digest
+```d2 title="Cấu trúc lưu trữ tag, manifest digest, config và các layer trong Registry"
+direction: down
+
+tag: repository tag
+man: manifest digest
+
+blobs: "Blobs được tham chiếu" {
+  direction: right
+  cfg: image config digest
+  la: layer A digest
+  lb: layer B digest
+  lc: layer C digest
+}
+
+tag -> man
+man -> blobs.cfg
+man -> blobs.la
+man -> blobs.lb
+man -> blobs.lc
 ```
 
 Registry định danh blob theo digest. Nếu hai image tham chiếu cùng layer A, backend chỉ cần giữ một bản nội dung đó. Tuy nhiên retention, accounting và giao diện registry có thể tính dung lượng theo cách khác; đừng suy ra hóa đơn chỉ từ tổng kích thước layer hiển thị bởi CLI.
 
 Với image đa nền tảng, tag thường trỏ tới image index:
 
-```text
-api:1.4.2 -> image index
-               ├── linux/amd64 manifest -> config + layers
-               └── linux/arm64 manifest -> config + layers
+```d2 title="Tag multi-platform trỏ tới image index chứa các manifest theo kiến trúc"
+direction: right
+
+tag: "api:1.4.2"
+oci_idx: image index
+amd64: "linux/amd64 manifest\n→ config + layers"
+arm64: "linux/arm64 manifest\n→ config + layers"
+
+tag -> oci_idx
+oci_idx -> amd64
+oci_idx -> arm64
 ```
 
 Docker Engine chọn manifest phù hợp platform khi pull. Dùng `docker buildx imagetools inspect` để xem remote index thay vì chỉ dựa vào local image store.
 
 ## Luồng pull
 
-```mermaid
-sequenceDiagram
-    participant C as Docker client/daemon
-    participant A as Auth service
-    participant R as Registry
-    C->>R: GET /v2/.../manifests/:tag
-    R-->>C: 401 + WWW-Authenticate
-    C->>A: Xin token với repository scope
-    A-->>C: Bearer token
-    C->>R: GET manifest + token
-    R-->>C: Manifest/index
-    C->>R: GET các blob còn thiếu
-    R-->>C: Blob content
-    C->>C: Xác minh digest và unpack
+```d2 title="Luồng pull image từ Registry có xác thực Bearer token"
+shape: sequence_diagram
+
+c: "Docker client / daemon"
+a: Auth service
+r: Registry
+
+c -> r: "GET /v2/.../manifests/:tag"
+r -> c: "401 + WWW-Authenticate" {style.stroke-dash: 4}
+c -> a: Xin token với repository scope
+a -> c: Bearer token {style.stroke-dash: 4}
+c -> r: "GET manifest + token"
+r -> c: "Manifest / index" {style.stroke-dash: 4}
+c -> r: GET các blob còn thiếu
+r -> c: Blob content {style.stroke-dash: 4}
+c -> c: Xác minh digest và unpack
 ```
 
 Client không cần tải lại layer đã có trong content store. Pull bằng tag trước hết resolve tag thành manifest hiện tại; pull bằng digest yêu cầu đúng manifest có digest đó.

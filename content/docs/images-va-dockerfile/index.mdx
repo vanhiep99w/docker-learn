@@ -17,16 +17,15 @@ Nếu chạy 10 container từ cùng một image, Docker có thể dùng chung c
 
 ## Luồng từ source đến process
 
-```text
-Source code + Dockerfile + build context
-                 |
-                 | docker build
-                 v
-         Image: layers + config
-                 |
-                 | docker run + runtime options
-                 v
-       Container: process + writable layer
+```d2 title="Luồng từ source code qua image tới container process"
+direction: down
+
+src: "Source code + Dockerfile + build context"
+img: "Image: layers + config"
+ctr: "Container: process + writable layer"
+
+src -> img: docker build
+img -> ctr: "docker run + runtime options"
 ```
 
 Build và run là hai giai đoạn khác nhau:

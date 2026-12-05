@@ -103,17 +103,32 @@ Không commit secret thật vào Git. Với cluster nhiều replica, mọi repli
 
 ## Kiến trúc production
 
-```mermaid
-flowchart LR
-    C[Docker clients / CI / nodes] --> L[Load balancer + TLS]
-    L --> R1[Registry replica]
-    L --> R2[Registry replica]
-    R1 --> O[(Shared object storage)]
-    R2 --> O
-    R1 --> A[Auth/token service]
-    R2 --> A
-    R1 --> M[Metrics/logs/traces]
-    R2 --> M
+```d2 title="Kiến trúc Private Registry sẵn sàng cho production"
+direction: down
+
+clients: "Docker clients / CI / nodes"
+lb: "Load balancer + TLS"
+replicas: "Registry replicas" {
+  direction: right
+  r1: Registry replica 1
+  r2: Registry replica 2
+}
+deps: "Storage, Auth & Telemetry" {
+  direction: right
+  obj: Shared object storage {shape: cylinder}
+  auth: "Auth / token service"
+  obs: "Metrics / logs / traces"
+}
+
+clients -> lb
+lb -> replicas.r1
+lb -> replicas.r2
+replicas.r1 -> deps.obj
+replicas.r2 -> deps.obj
+replicas.r1 -> deps.auth
+replicas.r2 -> deps.auth
+replicas.r1 -> deps.obs
+replicas.r2 -> deps.obs
 ```
 
 | Thành phần | Yêu cầu |

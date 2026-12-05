@@ -5,9 +5,23 @@ description: "Hiểu hệ quả khi container share host network namespace: khô
 
 `--network host` cho process container dùng network stack của host thay vì namespace mạng riêng. Container không nhận endpoint IP riêng; socket mà application bind xuất hiện trực tiếp trong host port space.
 
-```text
-Bridge mode: container socket :80 -> NAT/publish -> host :8080
-Host mode:   container process bind trực tiếp host :80
+```d2 mode=tabs title="So sánh đường đi mạng giữa Bridge mode và Host mode"
+direction: right
+
+client: Client
+app: Container process
+
+scenarios: {
+  "Bridge mode (mặc định)": {
+    host_port: "Host :8080\n(published port + NAT)"
+    ctr_ns: "Container netns\n(IP riêng, socket :80)"
+    client -> host_port -> ctr_ns -> app
+  }
+  "Host mode (--network host)": {
+    host_stack: "Host network stack\n(bind trực tiếp :80, không NAT)"
+    client -> host_stack -> app
+  }
+}
 ```
 
 <Callout type="warn" title="Boundary bị thu hẹp">

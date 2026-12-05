@@ -5,9 +5,16 @@ description: "Dùng tmpfs cho dữ liệu tạm trong memory, đặt size và pe
 
 `tmpfs` mount cho container ghi file ngoài writable layer vào memory do Linux kernel quản lý. Nội dung biến mất khi container dừng hoặc bị recreate, nên phù hợp với scratch data có chủ ý không cần persistence.
 
-```text
-Container process ──> /run/app (tmpfs) ──> host memory
-                                           └── có thể đi vào swap
+```d2 title="Dữ liệu tmpfs lưu trên bộ nhớ host và có thể tràn sang swap"
+direction: right
+
+proc: Container process
+tmp: "/run/app (tmpfs)"
+mem: host memory
+swap: có thể đi vào swap
+
+proc -> tmp -> mem
+mem -> swap {style.stroke-dash: 4}
 ```
 
 <Callout type="warn" title="tmpfs không bảo đảm dữ liệu không chạm disk">

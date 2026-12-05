@@ -5,14 +5,29 @@ description: "Phát hiện và ứng phó hành vi container bất thường b�
 
 Runtime security trả lời câu hỏi: **artifact và config đã được phê duyệt đang làm gì sau khi chạy?** Preventive controls giảm khả năng và blast radius; telemetry/detection phát hiện khi behavior vượt baseline hoặc control bị thay đổi.
 
-```mermaid
-flowchart LR
-    C[Container process/syscall] --> T[Events + audit + eBPF/LSM telemetry]
-    D[Docker daemon events/config] --> T
-    N[Network + DNS + identity logs] --> T
-    T --> R[Rules / anomaly detection]
-    R --> A[Alert with context]
-    A --> I[Investigate, isolate, rotate, rebuild]
+```d2 title="Thu thập telemetry, phát hiện bất thường và ứng phó sự cố runtime"
+direction: down
+
+sources: "Nguồn tín hiệu runtime" {
+  direction: right
+  proc: "Container process /\nsyscall"
+  daemon: "Docker daemon\nevents / config"
+  net: "Network + DNS +\nidentity logs"
+}
+
+pipeline: "Phân tích và ứng phó" {
+  direction: right
+  tel: "Events + audit +\neBPF/LSM telemetry"
+  rules: "Rules / anomaly\ndetection"
+  alert: Alert with context
+  resp: "Investigate, isolate,\nrotate, rebuild"
+
+  tel -> rules -> alert -> resp
+}
+
+sources.proc -> pipeline.tel
+sources.daemon -> pipeline.tel
+sources.net -> pipeline.tel
 ```
 
 ## Baseline trước khi alert

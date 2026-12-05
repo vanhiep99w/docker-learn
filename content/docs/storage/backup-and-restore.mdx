@@ -5,12 +5,19 @@ description: "Thiết kế backup nhất quán, tạo và kiểm tra archive cho
 
 Volume giúp dữ liệu sống qua recreate container; backup giúp phục hồi sau xóa nhầm, corruption, lỗi host hoặc lỗi application. Hai cơ chế giải quyết hai failure domain khác nhau.
 
-```mermaid
-flowchart LR
-    A[(Live data)] -->|consistent backup| B[(Backup artifact)]
-    B --> C[(Off-host / separate failure domain)]
-    C -->|restore drill| D[(New volume)]
-    D --> E[Application validation]
+```d2 title="Chu trình backup nhất quán, lưu off-host và diễn tập restore"
+direction: down
+
+live: Live data {shape: cylinder}
+artifact: Backup artifact {shape: cylinder}
+offhost: "Off-host / separate\nfailure domain" {shape: cylinder}
+new_vol: New volume {shape: cylinder}
+val: Application validation
+
+live -> artifact: consistent backup
+artifact -> offhost
+offhost -> new_vol: restore drill
+new_vol -> val
 ```
 
 Một file archive tồn tại chưa đủ. Backup chỉ đáng tin khi có consistency model, retention, integrity check và restore đã được kiểm thử.

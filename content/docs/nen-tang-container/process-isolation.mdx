@@ -21,19 +21,18 @@ Process trong Linux container vẫn có các thuộc tính quen thuộc:
 
 Runtime không emulation mọi syscall trong mô hình `runc` thông thường. Process user space gọi host kernel giống process khác; namespace và security context làm kernel trả về view/kết quả phù hợp.
 
-```text
-Container user space                   Host
-┌──────────────────────┐
-│ App process          │
-│ libc / runtime       │
-└──────────┬───────────┘
-           │ syscall
-           ▼
-┌──────────────────────────────────────────────┐
-│ Shared Linux kernel                          │
-│ namespace · cgroup · capability · seccomp    │
-│ LSM · filesystem · scheduler · networking    │
-└──────────────────────────────────────────────┘
+```d2 title="Process trong container gọi syscall trực tiếp vào Linux kernel dùng chung"
+direction: down
+
+user_space: "Container user space" {
+  app: "App process\nlibc / runtime"
+}
+
+kernel: "Host — Shared Linux kernel" {
+  desc: "namespace · cgroup · capability · seccomp\nLSM · filesystem · scheduler · networking"
+}
+
+user_space.app -> kernel: syscall
 ```
 
 Hệ quả là kernel version và kernel vulnerability thuộc về host boundary. Image có thể chứa `glibc`, `musl` hoặc user-space tool khác, nhưng Linux image thông thường không chứa một guest Linux kernel được boot riêng.
@@ -153,17 +152,17 @@ exec /app/server "$@"
 
 Luồng shutdown mong muốn:
 
-```text
-docker stop
-    │
-    ├── gửi stop signal tới process chính
-    ▼
-Application ngừng nhận request mới
-    │ hoàn thành work đang xử lý, flush cần thiết
-    ▼
-Process exit trong grace period
-    │
-    └── Container state = exited
+```d2 title="Luồng graceful shutdown khi chạy docker stop"
+direction: down
+
+cmd: docker stop
+app: "Application ngừng nhận request mới"
+exit_p: "Process exit trong grace period"
+state: "Container state = exited"
+
+cmd -> app: gửi stop signal tới process chính
+app -> exit_p: "hoàn thành work đang xử lý, flush cần thiết"
+exit_p -> state
 ```
 
 Nếu wrapper nuốt signal hoặc application không handle signal, Engine phải dùng `SIGKILL`. `SIGKILL` không thể được catch; application mất cơ hội cleanup. Trong production, grace period phải đủ cho workload và phải được kiểm thử bằng request đang chạy, không chỉ bằng container idle.

@@ -89,15 +89,24 @@ docker rm --force memory-noswap
 
 Khi usage tăng, kernel có thể reclaim file cache hoặc swap pages nếu được phép. Nếu cgroup không thể thỏa allocation dưới hard boundary, OOM handling có thể chọn một hoặc nhiều process trong cgroup để kill.
 
-```mermaid
-flowchart TD
-    A[Allocation request] --> B{Còn memory/reclaim được?}
-    B -- Có --> C[Allocation thành công]
-    B -- Không --> D{Có swap phù hợp?}
-    D -- Có --> E[Swap/reclaim, latency có thể tăng]
-    D -- Không --> F[Cgroup OOM]
-    F --> G[Kernel chọn process để kill]
-    G --> H[Container tiếp tục hoặc exit tùy PID bị kill]
+```d2 title="Quá trình reclaim, áp lực bộ nhớ và Cgroup OOM"
+direction: down
+
+alloc: Allocation request
+q_mem: "Còn memory /\nreclaim được?" {shape: diamond}
+ok: Allocation thành công
+q_swap: "Có swap phù hợp?" {shape: diamond}
+swap_ok: "Swap / reclaim,\nlatency có thể tăng"
+oom: Cgroup OOM
+kill: "Kernel chọn process\nđể kill"
+outcome: "Container tiếp tục hoặc exit\ntùy PID bị kill"
+
+alloc -> q_mem
+q_mem -> ok: Có
+q_mem -> q_swap: Không
+q_swap -> swap_ok: Có
+q_swap -> oom: Không
+oom -> kill -> outcome
 ```
 
 Nếu PID 1 bị kill, container thường exit. Nếu worker con bị kill nhưng PID 1 vẫn sống, container có thể vẫn `running` trong trạng thái suy giảm. Health/application metrics phải phát hiện trường hợp này.

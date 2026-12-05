@@ -97,16 +97,24 @@ và chạy container thật sau build.
 
 ## PID 1 và signal
 
-Process chính trong container thường là PID 1 trong PID namespace. Khi `docker stop` gửi stop signal, process cần nhận và xử lý để shutdown trong grace period. Nếu command là shell form:
+Process chính trong container thường là PID 1 trong PID namespace. Khi `docker stop` gửi stop signal, process cần nhận và xử lý để shutdown trong grace period. Với shell form, `/bin/sh -c` có thể làm PID 1 và che mất signal gửi tới ứng dụng; exec form gọi trực tiếp executable:
 
-```dockerfile
-ENTRYPOINT myapp --listen=:8080
-```
-
-shell có thể là PID 1 và process ứng dụng là child; signal/reaping phụ thuộc shell/script behavior. Exec form tránh lớp không cần thiết:
-
-```dockerfile
-ENTRYPOINT ["myapp", "--listen=:8080"]
+```code-diff
+title: Chuyển từ shell form sang exec form để app nhận SIGTERM trực tiếp
+language: dockerfile
+view: split
+before:
+  label: Shell form (/bin/sh -c làm PID 1)
+  code: |-
+    FROM alpine:3.23
+    COPY myapp /usr/local/bin/myapp
+    ENTRYPOINT myapp --listen=:8080
+after:
+  label: Exec form (myapp là PID 1)
+  code: |-
+    FROM alpine:3.23
+    COPY myapp /usr/local/bin/myapp
+    ENTRYPOINT ["/usr/local/bin/myapp", "--listen=:8080"]
 ```
 
 Ứng dụng vẫn phải tự xử lý signal. Exec form không tự thêm init/reaper. Nếu workload tạo orphan/zombie hoặc cần init behavior, cân nhắc `docker run --init`/orchestrator equivalent và test lifecycle.

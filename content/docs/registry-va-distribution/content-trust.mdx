@@ -78,14 +78,22 @@ Hai hệ sinh thái phổ biến:
 
 Tool/version thay đổi nhanh hơn image distribution basics. Pin version tool, đọc tài liệu chính thức và test với registry của bạn. Registry phải giữ signature/attestation artifact trong retention, replication và backup; chỉ giữ image manifest nhưng xóa referrer có thể làm verification fail.
 
-```mermaid
-flowchart LR
-    B[Trusted CI] -->|push| I[Image digest]
-    B -->|sign digest + provenance| S[Signature / attestation OCI artifacts]
-    I --> R[(Registry)]
-    S --> R
-    D[Deployment policy] -->|fetch + verify| R
-    D -->|allow/deny| P[Runtime]
+```d2 title="Mô hình ký OCI image digest và kiểm tra policy trước runtime"
+direction: right
+
+ci: Trusted CI
+digest: Image digest
+sig: "Signature / attestation\nOCI artifacts"
+reg: Registry {shape: cylinder}
+policy: Deployment policy
+rt: Runtime
+
+ci -> digest: push
+ci -> sig: "sign digest + provenance"
+digest -> reg
+sig -> reg
+policy -> reg: "fetch + verify"
+policy -> rt: "allow / deny"
 ```
 
 ## Thiết kế policy trước khi chọn command

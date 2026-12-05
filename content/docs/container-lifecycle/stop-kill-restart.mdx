@@ -15,12 +15,26 @@ Trong production, `stop` là đường mặc định. `kill` phù hợp khi proc
 
 Luồng mặc định trên Linux container:
 
-```text
-docker stop
-  → gửi StopSignal cho PID 1 (mặc định SIGTERM nếu chưa cấu hình)
-  → chờ process thoát trong timeout
-  → nếu vẫn chạy, gửi SIGKILL
-  → container chuyển sang exited
+```d2 mode=steps title="Diễn biến từng bước của docker stop (SIGTERM → Grace period → SIGKILL)"
+direction: right
+
+daemon: Docker daemon
+pid1: "Container PID 1\nState: running"
+
+steps: {
+  "1 · Gửi SIGTERM": {
+    daemon -> pid1: "StopSignal (mặc định SIGTERM)"
+    pid1: "Container PID 1\nĐang chạy shutdown hooks"
+  }
+  "2 · Grace period": {
+    (daemon -> pid1)[0]: "chờ trong --time (mặc định 10s)"
+    pid1: "Container PID 1\nNếu thoát kịp → State: exited (0)"
+  }
+  "3 · Hết timeout → SIGKILL": {
+    (daemon -> pid1)[0]: "SIGKILL (không thể bắt/bỏ qua)" {style.stroke-dash: 4}
+    pid1: "Container PID 1\nKernel chấm dứt ngay → exited (137)"
+  }
+}
 ```
 
 Nguồn của stop signal theo thứ tự cấu hình effective:

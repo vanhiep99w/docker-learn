@@ -21,14 +21,33 @@ Sau khi hoàn thành, bạn sẽ biết cách:
 
 Một thay đổi chỉ có giá trị khi nó tối ưu đúng giai đoạn đang chậm hoặc đang rủi ro:
 
-```mermaid
-flowchart LR
-    A[Source code] --> B[Build context]
-    B --> C[BuildKit builder]
-    C --> D[Image layers và config]
-    D --> E[(Registry)]
-    E --> F[Container runtime]
-    F --> G[Application process]
+```d2 title="Ba giai đoạn từ source code đến application process trong container"
+direction: down
+
+build: "1. Build" {
+  direction: right
+  src: Source code
+  ctx: Build context
+  bk: BuildKit builder
+  src -> ctx -> bk
+}
+
+distribute: "2. Phân phối" {
+  direction: right
+  img_layers: "Image layers và config"
+  reg: Registry {shape: cylinder}
+  img_layers -> reg
+}
+
+run: "3. Runtime" {
+  direction: right
+  rt: Container runtime
+  app: Application process
+  rt -> app
+}
+
+build.bk -> distribute.img_layers
+distribute.reg -> run.rt
 ```
 
 | Giai đoạn | Thành phần chính | Kỹ thuật tối ưu | Kết quả mong đợi |
@@ -282,15 +301,44 @@ EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "application.jar"]
 ```
 
-Dockerfile này tạo hai ranh giới rõ ràng:
+So sánh trực tiếp giữa `Dockerfile.before` (single-stage, chạy root) và bản multi-stage tách ranh giới build (Maven + JDK + cache mount) với runtime (chỉ JRE + JAR + numeric non-root user):
 
-```text
-build stage                         runtime stage
------------                         -------------
-Maven + JDK                         JRE
-pom.xml + source                    application.jar
-Maven cache                         numeric non-root user
-compile + test                      java -jar
+```code-diff
+title: Chuyển từ single-stage Maven sang multi-stage JRE non-root
+language: dockerfile
+view: split
+before:
+  label: Dockerfile.before (baseline)
+  code: |-
+    # syntax=docker/dockerfile:1
+    FROM maven:3.9-eclipse-temurin-21
+
+    WORKDIR /workspace
+    COPY . .
+    RUN mvn --batch-mode --no-transfer-progress package
+
+    EXPOSE 8080
+    ENTRYPOINT ["java", "-jar", "target/orders-service-0.0.1-SNAPSHOT.jar"]
+after:
+  label: Multi-stage + cache mount + non-root
+  code: |-
+    # syntax=docker/dockerfile:1
+    FROM maven:3.9-eclipse-temurin-21 AS build
+    WORKDIR /workspace
+    COPY pom.xml .
+    RUN --mount=type=cache,target=/root/.m2 \
+        mvn --batch-mode --no-transfer-progress dependency:go-offline
+    COPY src ./src
+    RUN --mount=type=cache,target=/root/.m2 \
+        mvn --batch-mode --no-transfer-progress verify
+
+    FROM eclipse-temurin:21-jre-jammy AS runtime
+    WORKDIR /application
+    COPY --from=build --chown=10001:10001 \
+        /workspace/target/*.jar application.jar
+    USER 10001:10001
+    EXPOSE 8080
+    ENTRYPOINT ["java", "-jar", "application.jar"]
 ```
 
 ### Vì sao image nhỏ hơn?
@@ -301,9 +349,24 @@ compile + test                      java -jar
 
 `pom.xml` được copy trước source. Khi chỉ sửa Java code:
 
-```text
-pom.xml -> tải dependency -> source -> test/package
-            có thể reuse       chạy lại
+```d2 title="Tách tầng pom.xml để tái sử dụng cache dependency khi chỉ đổi source"
+direction: right
+
+cached: "Tái sử dụng cache" {
+  direction: right
+  pom: pom.xml
+  dep: tải dependency
+  pom -> dep
+}
+
+rebuilt: "Chạy lại khi đổi code" {
+  direction: right
+  src: source
+  pkg: "test / package"
+  src -> pkg
+}
+
+cached.dep -> rebuilt.src
 ```
 
 Cache mount `/root/.m2` giúp Maven không tải lại artifact đã có khi step phải chạy lại. Cache mount chỉ tăng tốc build; nội dung của nó không đi vào final image và build vẫn phải thành công khi cache rỗng.
@@ -341,20 +404,24 @@ PID 1  java -jar application.jar
 
 JVM nhận signal trực tiếp, do đó shutdown hook và cấu hình `server.shutdown=graceful` có cơ hội hoàn thành trước `terminationGracePeriodSeconds`.
 
-```mermaid
-sequenceDiagram
-    participant K as Docker/Kubelet
-    participant P as Process PID 1
-    participant J as JVM/Spring Boot
+```d2 title="Khác biệt xử lý SIGTERM giữa exec form và shell form"
+shape: sequence_diagram
 
-    K->>P: SIGTERM
-    alt Exec form: JVM là PID 1
-        P->>P: Chạy shutdown hooks
-        P-->>K: Exit trước deadline
-    else Shell form: sh là PID 1
-        P--xJ: Có thể không forward SIGTERM
-        K->>P: SIGKILL khi hết deadline
-    end
+k: "Docker / Kubelet"
+p: Process PID 1
+j: "JVM / Spring Boot"
+
+k -> p: SIGTERM
+
+exec_form: "Exec form: JVM là PID 1" {
+  p -> p: Chạy shutdown hooks
+  p -> k: Exit trước deadline {style.stroke-dash: 4}
+}
+
+shell_form: "Shell form: sh là PID 1" {
+  p -> j: Có thể không forward SIGTERM {style.stroke-dash: 4}
+  k -> p: SIGKILL khi hết deadline
+}
 ```
 
 <Callout type="info" title="Exec form không làm ứng dụng tự graceful">
@@ -837,23 +904,24 @@ Ngược lại, layered JAR hữu ích khi application code đổi thường xuy
 
 Khi triển khai, Kubernetes không build Dockerfile. Cluster chỉ nhận image reference và runtime configuration:
 
-```mermaid
-sequenceDiagram
-    participant CI
-    participant Registry
-    participant K as Kubelet
-    participant R as Container runtime
-    participant App as Spring Boot
+```d2 title="Tương tác giữa CI, Registry, Kubelet và Spring Boot container"
+shape: sequence_diagram
 
-    CI->>Registry: Push image layers và manifest
-    K->>R: Yêu cầu chạy image theo digest
-    R->>Registry: Pull các layer node chưa có
-    R->>App: Chạy ENTRYPOINT
-    K->>App: Startup probe
-    K->>App: Readiness và liveness probes
-    App-->>K: Health status
-    K->>App: SIGTERM khi Pod dừng
-    App-->>K: Graceful shutdown
+ci: CI
+reg: Registry
+k: Kubelet
+rt: Container runtime
+app: Spring Boot
+
+ci -> reg: Push image layers và manifest
+k -> rt: Yêu cầu chạy image theo digest
+rt -> reg: Pull các layer node chưa có
+rt -> app: Chạy ENTRYPOINT
+k -> app: Startup probe
+k -> app: Readiness và liveness probes
+app -> k: Health status {style.stroke-dash: 4}
+k -> app: SIGTERM khi Pod dừng
+app -> k: Graceful shutdown {style.stroke-dash: 4}
 ```
 
 Điều này giải thích vì sao tối ưu image ảnh hưởng trực tiếp tới rollout:
@@ -1047,22 +1115,25 @@ Release flow production nên có các gate độc lập:
 
 Không phải project nào cũng cần layered JAR, distroless hoặc custom JRE. Dùng triệu chứng để chọn thay đổi nhỏ nhất:
 
-```mermaid
-flowchart TD
-    A[Đã có baseline và runtime test?] -->|Chưa| B[Đo baseline và viết runtime contract]
-    A -->|Rồi| C{Bottleneck chính là gì?}
-    C -->|Build context lớn| D[.dockerignore và thu hẹp context]
-    C -->|Dependency cài lại| E[Tách manifest, cache mount, external cache]
-    C -->|Final image lớn| F[Multi-stage và runtime base phù hợp]
-    C -->|Mỗi release pull nhiều| G[Ổn định layer và layered artifact]
-    C -->|Startup chậm| H[Profile JVM/app, resource và probe]
-    C -->|Rủi ro runtime| I[Non-root, read-only, capabilities, scan]
-    D --> J[Đo lại cùng phương pháp]
-    E --> J
-    F --> J
-    G --> J
-    H --> J
-    I --> J
+```d2 title="Cây quyết định chọn bước tối ưu image tiếp theo"
+direction: down
+
+baseline: "Đã có baseline và\nruntime test?" {shape: diamond}
+measure: "Đo baseline và viết\nruntime contract"
+bottleneck: "Chọn hành động theo bottleneck chính" {
+  grid-columns: 2
+  ctx: "Build context lớn\n→ .dockerignore và thu hẹp context"
+  dep: "Dependency cài lại\n→ Tách manifest, cache mount, external cache"
+  size: "Final image lớn\n→ Multi-stage và runtime base phù hợp"
+  pull: "Mỗi release pull nhiều\n→ Ổn định layer và layered artifact"
+  startup: "Startup chậm\n→ Profile JVM/app, resource và probe"
+  sec: "Rủi ro runtime\n→ Non-root, read-only, capabilities, scan"
+}
+remeasure: "Đo lại cùng phương pháp"
+
+baseline -> measure: Chưa
+baseline -> bottleneck: Rồi
+bottleneck -> remeasure
 ```
 
 Nếu chưa có bottleneck rõ, bắt đầu bằng ba thay đổi có value cao và độ phức tạp thấp: `.dockerignore`, multi-stage build và non-root runtime. Sau đó đo lại trước khi thêm kỹ thuật nâng cao.
@@ -1140,15 +1211,17 @@ docker image rm \
 
 Một Docker image tối ưu cho Spring Boot trên Kubernetes có flow rõ ràng:
 
-```text
-context nhỏ
-  -> dependency cache ổn định
-  -> Maven/JDK build stage
-  -> JRE runtime stage
-  -> non-root + read-only filesystem
-  -> push registry theo digest
-  -> startup/readiness/liveness
-  -> graceful rollout và rollback
+```d2 title="Chuỗi tối ưu image end-to-end từ build context đến rollout"
+direction: down
+
+s1: "Build context nhỏ → dependency cache ổn định"
+s2: "Maven / JDK build stage → JRE runtime stage"
+s3: "Non-root + read-only filesystem"
+s4: "Push registry theo digest"
+s5: "Startup / readiness / liveness probes"
+s6: "Graceful rollout và rollback"
+
+s1 -> s2 -> s3 -> s4 -> s5 -> s6
 ```
 
 Hãy bắt đầu bằng multi-stage build và `.dockerignore`; đây thường là hai thay đổi đem lại hiệu quả lớn nhất. Chỉ thêm layered JAR, distroless, `jlink`, CDS/AOT hoặc compression đặc biệt khi measurement cho thấy chúng giải quyết bottleneck thực tế.

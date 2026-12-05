@@ -17,23 +17,21 @@ OCI không phải container engine hoặc orchestrator. Specification mô tả *
 
 Luồng end-to-end:
 
-```text
-Build system
-    │ tạo OCI-compatible image content
-    ▼
-Registry (Distribution API)
-    │ manifest/index + config + layer blobs
-    ▼
-Engine / image manager
-    │ verify digest, select platform, unpack layers
-    ▼
-OCI runtime bundle
-    │ root filesystem + config.json
-    ▼
-OCI runtime
-    │ create → start → kill/delete
-    ▼
-Container process
+```d2 title="Ba đặc tả OCI phối hợp từ build đến container process"
+direction: down
+
+build: Build system
+reg: "Registry (Distribution API)" {shape: cylinder}
+eng: "Engine / image manager"
+bundle: OCI runtime bundle
+oci: OCI runtime
+proc: Container process
+
+build -> reg: tạo OCI-compatible image content
+reg -> eng: "manifest / index + config + layer blobs"
+eng -> bundle: "verify digest, select platform, unpack layers"
+bundle -> oci: "root filesystem + config.json"
+oci -> proc: "create → start → kill / delete"
 ```
 
 Ba spec nối nhau nhưng không bắt buộc một tool expose toàn bộ object trực tiếp cho người dùng.
@@ -113,14 +111,23 @@ Image spec chuẩn hóa format, không bắt runtime giữ tar đã unpack theo 
 
 Image index tham chiếu nhiều manifests, thường kèm platform:
 
-```text
-example/app:1.0  (tag)
-       │
-       ▼
-OCI image index
-├── linux/amd64  → manifest A
-├── linux/arm64  → manifest B
-└── windows/amd64 → manifest C (nếu publisher cung cấp)
+```d2 title="OCI image index ánh xạ tag tới nhiều platform manifest"
+direction: down
+
+tag: "example/app:1.0 (tag)"
+oci_idx: OCI image index
+
+plats: "Manifest theo kiến trúc" {
+  direction: right
+  a: "linux/amd64\n→ manifest A"
+  b: "linux/arm64\n→ manifest B"
+  c: "windows/amd64\n→ manifest C (nếu có)"
+}
+
+tag -> oci_idx
+oci_idx -> plats.a
+oci_idx -> plats.b
+oci_idx -> plats.c
 ```
 
 Client chọn manifest phù hợp OS/architecture/variant. Cùng tag không có nghĩa mọi platform dùng cùng layer hay binary.
@@ -149,20 +156,19 @@ Engine thường tạo bundle/config nội bộ. Người dùng Docker không c�
 
 Runtime Specification định nghĩa operations và state để implementation đồng thuận. Mental model đơn giản:
 
-```text
-create
-  │ chuẩn bị container, chưa chạy user process hoàn chỉnh
-  ▼
-created
-  │ start
-  ▼
-running
-  │ process exit hoặc kill
-  ▼
-stopped
-  │ delete
-  ▼
-removed khỏi runtime
+```d2 title="Vòng đời chuẩn của OCI runtime specification"
+direction: down
+
+s_create: "create\n(chuẩn bị container, chưa chạy user process)"
+s_created: created {style.border-radius: 8}
+s_running: running {style.border-radius: 8}
+s_stopped: stopped {style.border-radius: 8}
+s_removed: removed khỏi runtime {style.border-radius: 8}
+
+s_create -> s_created
+s_created -> s_running: start
+s_running -> s_stopped: process exit hoặc kill
+s_stopped -> s_removed: delete
 ```
 
 OCI runtime có thể expose commands như `create`, `start`, `state`, `kill`, `delete`; high-level engine bọc các operation thành Docker API/CLI. Docker container state còn có product-level metadata/restart/health behavior ngoài state machine tối thiểu của OCI runtime.

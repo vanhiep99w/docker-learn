@@ -5,13 +5,29 @@ description: "Hiểu network namespace, driver, IPAM, DNS và port publishing; c
 
 Docker networking quyết định process trong container nhìn thấy interface, địa chỉ IP, route, DNS và port nào. Container không cần biết peer là container hay máy vật lý; nó chỉ gửi packet qua network stack mà Docker và host đã cấu hình.
 
-```mermaid
-flowchart LR
-    C1[Container web] -->|DNS: api| C2[Container api]
-    C2 -->|default route| B[Docker network]
-    B -->|NAT hoặc routing| E[External network]
-    U[Client] -->|host:8080| P[Published port]
-    P -->|container:80| C1
+```d2 title="Tổng quan lưu lượng nội bộ, outbound và published port trong Docker"
+direction: down
+
+inbound: "Lưu lượng đi vào và nội bộ" {
+  direction: right
+  client: Client
+  pub: Published port
+  web: Container web
+  api: Container api
+
+  client -> pub: "host:8080"
+  pub -> web: "container:80"
+  web -> api: "DNS: api"
+}
+
+outbound: "Ra ngoài host" {
+  direction: right
+  net: Docker network
+  ext: External network
+  net -> ext: NAT hoặc routing
+}
+
+inbound.api -> outbound.net: default route
 ```
 
 <Callout type="warn" title="Mental model quan trọng">

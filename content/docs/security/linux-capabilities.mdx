@@ -5,13 +5,25 @@ description: "Tách quyền root thành các Linux capability nhỏ, drop toàn 
 
 Linux capabilities chia quyền superuser thành các đơn vị như bind port thấp, thay đổi network hay trace process. Docker cấp một tập capability mặc định tương đối hạn chế, nhưng nhiều application không cần toàn bộ tập đó.
 
-```text
-root truyền thống
-  ├── CAP_CHOWN
-  ├── CAP_NET_BIND_SERVICE
-  ├── CAP_NET_RAW
-  ├── CAP_SETUID / CAP_SETGID
-  └── ... nhiều quyền kernel khác
+```d2 title="Chia nhỏ quyền root truyền thống thành các Linux capabilities riêng lẻ"
+direction: right
+
+root_u: root truyền thống
+
+caps: "Linux capabilities" {
+  direction: down
+  c1: CAP_CHOWN
+  c2: CAP_NET_BIND_SERVICE
+  c3: CAP_NET_RAW
+  c4: "CAP_SETUID / CAP_SETGID"
+  c5: "... nhiều quyền kernel khác"
+}
+
+root_u -> caps.c1
+root_u -> caps.c2
+root_u -> caps.c3
+root_u -> caps.c4
+root_u -> caps.c5
 ```
 
 Capability là thuộc tính của thread/process và gồm nhiều set như permitted, effective, inheritable, bounding, ambient. Với vận hành Docker, mục tiêu thực tế là thu hẹp bounding/effective set bằng `--cap-drop` và `--cap-add`.

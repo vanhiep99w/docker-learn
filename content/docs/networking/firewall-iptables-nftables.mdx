@@ -5,13 +5,47 @@ description: "Hiểu Docker tạo rule cho bridge, đặt policy đúng chỗ v�
 
 Trên Linux, Docker tạo firewall rules để bridge isolation, port publishing, NAT/masquerade và DNS hoạt động. Rules này là runtime-managed state; sửa trực tiếp chain/table Docker sở hữu dễ bị ghi đè hoặc làm metadata lệch data plane.
 
-```mermaid
-flowchart LR
-    C[External client] --> N[PREROUTING / DNAT]
-    N --> F[FORWARD filtering]
-    F --> D[Container endpoint]
-    D -->|reply| S[conntrack / SNAT]
-    S --> C
+```d2 mode=flow layout=dagre title="Đường đi packet qua DNAT, FORWARD/DOCKER-USER và conntrack/SNAT"
+# @flow
+# scenarios:
+#   - id: allowed
+#     label: Được phép (Allow)
+#     steps:
+#       - edge: "(client -> dnat)[0]"
+#         description: External client gửi gói tin tới host published port.
+#       - edge: "(dnat -> fwd)[0]"
+#         description: PREROUTING/DNAT đổi địa chỉ đích sang IP container và đưa qua FORWARD chain (gồm DOCKER-USER).
+#       - edge: "(fwd -> endpoint)[0]"
+#         description: Policy cho phép; gói tin đi vào container endpoint.
+#       - edge: "(endpoint -> snat)[0]"
+#         description: Container gửi gói tin phản hồi; conntrack khớp luồng cũ và áp SNAT.
+#       - edge: "(snat -> client)[0]"
+#         description: Gói tin phản hồi quay lại External client với địa chỉ host.
+#   - id: dropped
+#     label: Bị chặn ở DOCKER-USER (Drop)
+#     steps:
+#       - edge: "(client -> dnat)[0]"
+#         description: External client gửi gói tin tới host published port.
+#       - edge: "(dnat -> fwd)[0]"
+#         description: DNAT đã đổi đích sang IP container trước khi vào FORWARD filtering.
+#       - edge: "(fwd -> dropped)[0]"
+#         description: Rule trong DOCKER-USER chặn gói tin trước khi tới container endpoint.
+# @endflow
+direction: down
+
+client: External client
+dnat: "PREROUTING /\nDNAT"
+fwd: "FORWARD /\nDOCKER-USER"
+endpoint: Container endpoint
+snat: "conntrack /\nSNAT"
+dropped: Dropped
+
+client -> dnat: inbound
+dnat -> fwd: translated dest
+fwd -> endpoint: allow
+fwd -> dropped: drop {style.stroke-dash: 4}
+endpoint -> snat: reply
+snat -> client: return
 ```
 
 Docker tạo host firewall rules cho bridge networks. `host`, `macvlan` và `ipvlan` không nhận cùng bridge rules; policy phải áp ở packet path tương ứng.

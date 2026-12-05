@@ -5,12 +5,18 @@ description: "Đưa container trực tiếp lên physical L2/VLAN với MAC riê
 
 Macvlan gán MAC riêng cho interface của mỗi container, khiến endpoint xuất hiện với mạng vật lý như một thiết bị L2 độc lập. Driver này hữu ích cho appliance/legacy workload cần địa chỉ trên LAN hoặc cần quan sát traffic theo cách bridge/NAT không đáp ứng.
 
-```mermaid
-flowchart LR
-    C1[Container A<br/>MAC A] --> P[Parent eth0]
-    C2[Container B<br/>MAC B] --> P
-    P --> S[Physical switch]
-    S --> G[LAN gateway]
+```d2 title="Mô hình Macvlan cấp MAC riêng cho từng container"
+direction: right
+
+c1: "Container A\nMAC A"
+c2: "Container B\nMAC B"
+parent: Parent eth0
+sw: Physical switch
+gw: LAN gateway
+
+c1 -> parent
+c2 -> parent
+parent -> sw -> gw
 ```
 
 ## Khi nào dùng và không dùng

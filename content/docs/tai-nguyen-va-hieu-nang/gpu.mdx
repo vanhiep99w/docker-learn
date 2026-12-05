@@ -5,12 +5,16 @@ description: "Cấp NVIDIA GPU cho Docker container bằng Container Toolkit, --
 
 GPU container vẫn là container process dùng host kernel và host GPU driver. Image thường mang CUDA userspace libraries/framework; **host** cung cấp kernel driver và device. NVIDIA Container Toolkit nối Docker runtime với driver/device trên host.
 
-```mermaid
-flowchart TB
-    A[ML/HPC application] --> C[CUDA userspace libraries trong image]
-    C --> R[NVIDIA Container Toolkit/runtime hook]
-    R --> D[Host NVIDIA driver]
-    D --> G[Physical GPU hoặc MIG device]
+```d2 title="Các lớp phần mềm từ ứng dụng ML/HPC tới GPU vật lý"
+direction: down
+
+app: "ML / HPC application"
+cuda: "CUDA userspace libraries\ntrong image"
+toolkit: "NVIDIA Container Toolkit /\nruntime hook"
+driver: Host NVIDIA driver
+gpu: "Physical GPU hoặc\nMIG device"
+
+app -> cuda -> toolkit -> driver -> gpu
 ```
 
 Copy driver từ host vào image hoặc cài kernel driver trong Dockerfile là sai boundary. Image cần framework/CUDA userspace tương thích; host driver phải đáp ứng compatibility requirement.

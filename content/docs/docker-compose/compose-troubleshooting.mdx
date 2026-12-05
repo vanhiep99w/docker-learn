@@ -5,14 +5,18 @@ description: "Runbook chẩn đoán Compose theo thứ tự model, project ident
 
 Troubleshooting Compose hiệu quả bắt đầu từ **resolved model**, sau đó mới đi xuống resource và process runtime. Nhiều incident tưởng là container lỗi nhưng nguyên nhân là đang dùng sai project name, file set, profile, interpolation source hoặc relative path.
 
-```mermaid
-flowchart TD
-    A[Invocation context] --> B[Resolved model]
-    B --> C[Project resources]
-    C --> D[Container lifecycle]
-    D --> E[Health + logs]
-    E --> F[Network / storage / resource]
-    F --> G[Application protocol]
+```d2 title="Thứ tự khoanh vùng lỗi trong Docker Compose"
+direction: down
+
+ctx: Invocation context
+model: Resolved model
+res: Project resources
+life: Container lifecycle
+health: "Health + logs"
+infra: "Network / storage / resource"
+proto: Application protocol
+
+ctx -> model -> res -> life -> health -> infra -> proto
 ```
 
 <Callout type="warn" title="Thu evidence trước khi down hoặc recreate">

@@ -5,15 +5,30 @@ description: "Hiểu kiến trúc BuildKit, LLB, frontend, solver, worker và c�
 
 BuildKit là build engine hiện đại đứng sau `docker build` và `docker buildx build`. Nó nhận định nghĩa build, chuyển thành đồ thị phụ thuộc, giải đồ thị bằng worker rồi xuất image, filesystem artifact hoặc cache. So với legacy builder, BuildKit không chỉ chạy tuần tự từng dòng Dockerfile: nó có thể bỏ stage không được dùng, thực thi các nhánh độc lập song song và truyền phần build context thực sự cần thiết.
 
-```mermaid
-flowchart LR
-    A[Dockerfile / Bake / client] --> B[Frontend]
-    B --> C[LLB graph]
-    C --> D[Solver]
-    D --> E[Worker + snapshotter]
-    E --> F[(Build cache)]
-    E --> G[Image / registry]
-    E --> H[Local artifact / OCI layout]
+```d2 title="Kiến trúc xử lý build của BuildKit"
+direction: down
+
+pipeline: "Luồng biên dịch LLB" {
+  direction: right
+  client: "Dockerfile / Bake /\nclient"
+  frontend: Frontend
+  llb: LLB graph
+  solver: Solver
+  worker: "Worker +\nsnapshotter"
+
+  client -> frontend -> llb -> solver -> worker
+}
+
+outputs: "Cache và đầu ra" {
+  direction: right
+  cache: Build cache {shape: cylinder}
+  image: "Image / registry" {shape: cylinder}
+  artifact: "Local artifact /\nOCI layout"
+}
+
+pipeline.worker -> outputs.cache
+pipeline.worker -> outputs.image
+pipeline.worker -> outputs.artifact
 ```
 
 <Callout type="warn" title="Quan trọng">
@@ -52,10 +67,17 @@ Pin channel/version frontend giúp syntax như `RUN --mount`, heredoc và build 
 
 LLB là định dạng nhị phân mô tả đồ thị content-addressable. Một operation chỉ chạy sau khi input của nó sẵn sàng. Cache key được suy ra từ operation, metadata và nội dung input thay vì chỉ so lịch sử image.
 
-```text
-source image ──> install dependencies ──┐
-                                        ├──> compile ──> runtime image
-source code ────────────────────────────┘
+```d2 title="Ví dụ đồ thị DAG LLB cho phép chạy song song nhánh độc lập"
+direction: right
+
+base: source image
+deps: install dependencies
+src: source code
+comp: compile
+rt: runtime image
+
+base -> deps -> comp -> rt
+src -> comp
 ```
 
 Nếu source application đổi nhưng dependency manifest không đổi, operation cài dependency có thể được tái sử dụng. Nếu một stage không nằm trên đường tới target, solver có thể bỏ qua nó.

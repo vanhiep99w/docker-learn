@@ -5,16 +5,18 @@ description: "Ký container image theo digest bằng Cosign hoặc Notation, xá
 
 Chữ ký số liên kết artifact digest với private key hoặc workload identity. Verification chỉ có ý nghĩa khi policy biết **key/identity nào được tin**, **cho repository nào**, **từ workflow nào** và **evidence nào bắt buộc**.
 
-```mermaid
-sequenceDiagram
-    participant CI as Trusted CI
-    participant R as OCI Registry
-    participant V as Verifier / policy
-    CI->>R: push image digest
-    CI->>R: push signature + attestation referrers
-    V->>R: fetch digest and referrers
-    V->>V: verify crypto + identity + claims + policy
-    V-->>V: allow or deny deployment
+```d2 title="Ký image digest và xác minh referrers trước khi deploy"
+shape: sequence_diagram
+
+ci: Trusted CI
+r: OCI Registry
+v: "Verifier / policy"
+
+ci -> r: push image digest
+ci -> r: "push signature + attestation referrers"
+v -> r: fetch digest and referrers
+v -> v: "verify crypto + identity + claims + policy"
+v -> v: allow or deny deployment {style.stroke-dash: 4}
 ```
 
 ## Digest, signature và provenance

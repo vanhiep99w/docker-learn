@@ -5,19 +5,24 @@ description: "Thiết kế network và service discovery trong Compose với def
 
 Compose tạo network theo project và nối service vào đó. Nếu không khai báo `networks`, mọi service dùng implicit `default` network, có thể resolve nhau bằng service name.
 
-```mermaid
-flowchart LR
-    U[Host client] -->|127.0.0.1:8080| P[proxy:80]
-    P -->|api:8080| A[api]
-    A -->|db:5432| D[(db)]
-    subgraph frontend network
-      P
-      A
-    end
-    subgraph backend network
-      A
-      D
-    end
+```d2 title="Phân tách frontend và backend network trong Compose"
+direction: down
+
+client: Host client
+
+frontend: "frontend network" {
+  proxy: "proxy:80"
+}
+
+api: "api\n(gắn frontend & backend)"
+
+backend: "backend network" {
+  db: db {shape: cylinder}
+}
+
+client -> frontend.proxy: "127.0.0.1:8080"
+frontend.proxy -> api: "api:8080"
+api -> backend.db: "db:5432"
 ```
 
 <Callout type="warn" title="Không hard-code container IP">

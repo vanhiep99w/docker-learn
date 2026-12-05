@@ -9,13 +9,24 @@ Registry mirror giải quyết bài toán khác proxy: mirror cache image conten
 
 ## Tách bốn network path
 
-```text
-1. Docker CLI ───────────────► Docker API endpoint
-2. Docker daemon ─ proxy? ──► registry / Swarm peers
-3. Build step ─ proxy? ─────► package repositories
-4. Container process ───────► application dependencies
+```d2 title="Bốn network path cần tách biệt khi cấu hình proxy và mirror"
+direction: right
 
-Docker Hub pull-through mirror nằm trên path daemon → registry.
+cli: "1. Docker CLI"
+api: Docker API endpoint
+cli -> api
+
+daemon: "2. Docker daemon"
+reg: "Registry / Swarm peers\n(qua pull-through mirror nếu có)" {shape: cylinder}
+daemon -> reg: "proxy?"
+
+build: "3. Build step"
+pkg: Package repositories
+build -> pkg: "proxy?"
+
+ctr: "4. Container process"
+app_dep: Application dependencies
+ctr -> app_dep
 ```
 
 | Triệu chứng | Layer cần kiểm tra trước |
@@ -231,10 +242,38 @@ Command chỉ chứng minh environment được truyền, không gửi network r
 
 Pull-through cache cho Docker Hub hoạt động:
 
-```text
-Docker daemon → local mirror
-                   │ cache hit: trả content
-                   └ cache miss: pull Docker Hub → lưu → trả content
+```d2 mode=flow layout=dagre title="Cơ chế pull-through cache của Registry mirror (Hit vs Miss)"
+# @flow
+# scenarios:
+#   - id: hit
+#     label: Cache hit
+#     steps:
+#       - edge: "(daemon -> mirror)[0]"
+#         description: Docker daemon gửi yêu cầu pull image tới local registry mirror.
+#       - edge: "(mirror -> daemon)[0]"
+#         description: Mirror đã có sẵn blob trong cache và trả trực tiếp cho daemon, không cần tải lại từ Docker Hub.
+#   - id: miss
+#     label: Cache miss
+#     steps:
+#       - edge: "(daemon -> mirror)[0]"
+#         description: Docker daemon yêu cầu pull image từ local mirror.
+#       - edge: "(mirror -> hub)[0]"
+#         description: Mirror chưa có blob tương ứng nên gọi upstream Docker Hub.
+#       - edge: "(hub -> mirror)[0]"
+#         description: Docker Hub trả manifest/blob về mirror để lưu vào cache cục bộ.
+#       - edge: "(mirror -> daemon)[0]"
+#         description: Mirror trả nội dung image về cho Docker daemon.
+# @endflow
+direction: right
+
+daemon: Docker daemon
+mirror: Local mirror {shape: cylinder}
+hub: Docker Hub {shape: cylinder}
+
+daemon -> mirror: pull image
+mirror -> hub: fetch missing blobs
+hub -> mirror: manifest / blobs {style.stroke-dash: 4}
+mirror -> daemon: trả content {style.stroke-dash: 4}
 ```
 
 Lần pull bằng tag, mirror có thể kiểm tra upstream để đảm bảo content hiện tại. Cache cũ cần garbage collection/retention và disk monitoring. Mirror vẫn chịu Docker Hub fair-use policy.

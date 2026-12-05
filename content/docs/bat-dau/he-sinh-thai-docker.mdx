@@ -9,28 +9,22 @@ Trang này dùng một workflow làm trục: **viết cấu hình → build imag
 
 ## Bản đồ tổng thể
 
-```text
-┌───────────────────────────────────────────────┐
-│ Developer / CI                                │
-│ Docker CLI · Compose CLI · Buildx             │
-└──────────────────────┬────────────────────────┘
-                       │ Docker API
-                       ▼
-┌───────────────────────────────────────────────┐
-│ Docker Engine                                 │
-├───────────────────────────────────────────────┤
-│ dockerd              Quản lý Docker objects   │
-│ BuildKit             Thực thi build           │
-│ containerd / runtime Chạy container           │
-└──────────────────────┬────────────────────────┘
-                       │ push / pull image
-                       ▼
-┌───────────────────────────────────────────────┐
-│ Registry · Docker Hub hoặc private registry   │
-└───────────────────────────────────────────────┘
+```d2 title="Bản đồ tổng thể hệ sinh thái Docker"
+direction: down
 
-Docker Desktop đóng gói và tích hợp các thành phần trên
-cho môi trường developer trên macOS, Windows và Linux.
+dev: "Developer / CI\nDocker CLI · Compose CLI · Buildx"
+
+engine: "Docker Engine (đóng gói trong Docker Desktop cho macOS / Windows / Linux)" {
+  direction: right
+  dockerd: "dockerd\nQuản lý Docker objects"
+  buildkit: "BuildKit\nThực thi build"
+  runtime: "containerd / runtime\nChạy container"
+}
+
+reg: "Registry\nDocker Hub hoặc private registry" {shape: cylinder}
+
+dev -> engine: Docker API
+engine -> reg: "push / pull image"
 ```
 
 Sơ đồ được đơn giản hóa để xây mental model. Implementation bên dưới Engine còn có containerd, shim và OCI runtime; các phần đó được phân tích sau trong [Docker internals](/docs/docker-internals/).
@@ -200,12 +194,15 @@ Docker Scout là nhóm capability của Docker để phân tích software supply
 
 Trong mental model, Scout nằm sau hoặc quanh bước build/publish:
 
-```text
-┌─────────────┐   ┌────────────────┐   ┌────────────────────────┐
-│ Build image │──▶│ Tạo / đọc SBOM │──▶│ Policy + vulnerability │
-└──────┬──────┘   └────────────────┘   └───────────┬────────────┘
-       │                                           │
-       └──────────────── publish ──────────────────┘
+```d2 title="Luồng Docker Scout và kiểm tra supply-chain"
+direction: right
+
+build: Build image
+sbom: "Tạo / đọc SBOM"
+policy: "Policy + vulnerability"
+
+build -> sbom -> policy
+build -> policy: publish {style.stroke-dash: 4}
 ```
 
 Nếu sử dụng, hãy đọc manual và subscription hiện hành; không giả định mọi capability đều có cùng availability trong mọi plan hoặc environment.

@@ -9,27 +9,35 @@ Container cần một root filesystem có application, runtime và libraries, nh
 
 ## Từ image đến root filesystem container
 
-```text
-Container view: / (merged snapshot)
-┌─────────────────────────────────────┐
-│ Writable container layer / snapshot │  thay đổi runtime
-├─────────────────────────────────────┤
-│ Image layer N                       │  read-only
-├─────────────────────────────────────┤
-│ ...                                 │
-├─────────────────────────────────────┤
-│ Image layer 1                       │  read-only
-└─────────────────────────────────────┘
+```d2 title="Các tầng Union Filesystem hợp nhất thành root filesystem của container"
+direction: down
+
+view: "Container view: / (merged snapshot)" {
+  direction: down
+  rw: "Writable container layer / snapshot (thay đổi runtime)"
+  ln: "Image layer N (read-only)"
+  dots: "..."
+  l1: "Image layer 1 (read-only)"
+
+  rw -> ln -> dots -> l1
+}
 ```
 
 Khi process đọc `/etc/app/config`, filesystem lookup đi từ layer trên xuống cho đến khi gặp entry hiệu lực. Nếu writable layer có version mới, nó che version trong image. Nếu không, process đọc content từ image layer.
 
 Mỗi container tạo từ cùng image có writable state riêng:
 
-```text
-                 ┌── writable A ── container A
-Image layers ────┤
-                 └── writable B ── container B
+```d2 title="Nhiều container dùng chung image layers chỉ đọc nhưng có writable layer riêng"
+direction: right
+
+img: "Image layers (read-only)"
+wa: writable A
+wb: writable B
+ca: container A
+cb: container B
+
+img -> wa -> ca
+img -> wb -> cb
 ```
 
 Hai container tái sử dụng read-only content nhưng file ghi vào writable A không tự xuất hiện trong writable B.
@@ -57,11 +65,23 @@ OverlayFS ghép:
 - `workdir`: scratch directory OverlayFS cần nội bộ;
 - `merged`: unified mount process nhìn thấy.
 
-```text
-lowerdir(s) + upperdir + workdir
-              │ overlay mount
-              ▼
-            merged
+```d2 title="Mô hình OverlayFS hợp nhất lowerdir, upperdir và workdir thành merged"
+direction: down
+
+inputs: "" {
+  direction: right
+  style.stroke: transparent
+  style.fill: transparent
+  low: "lowerdir(s)\n(read-only)"
+  up: "upperdir\n(writable)"
+  wk: workdir
+}
+
+merged: "merged (overlay mount)"
+
+inputs.low -> merged
+inputs.up -> merged
+inputs.wk -> merged
 ```
 
 Trong storage driver `overlay2` legacy của Docker, image layers làm lower directories và container layer làm upper directory. Với containerd image store, containerd snapshotter đảm nhiệm snapshot lifecycle; tên driver/layout quan sát được có thể khác dù kernel OverlayFS vẫn tham gia.
@@ -80,12 +100,15 @@ Nếu file chỉ có ở lower layer, OverlayFS đọc file đó từ lower laye
 
 Khi container ghi file đã tồn tại trong lower layer, OverlayFS thực hiện **copy-up**: copy file lên upper layer rồi ghi bản upper. Với OverlayFS, copy-up diễn ra ở cấp file; sửa một phần nhỏ của file lớn vẫn có thể phải copy toàn file lần đầu.
 
-```text
-Trước write: lower/app.db (1 GiB)
-Write 4 KiB
-      │
-      ├── copy-up file lên upper
-      └── sửa bản upper
+```d2 title="Cơ chế copy-up khi ghi lần đầu vào file từ lower layer"
+direction: down
+
+before: "Trước write: lower/app.db (1 GiB)"
+req: "Write 4 KiB"
+copy: "Copy-up toàn bộ file lên upper"
+edit_up: "Sửa trên bản upper"
+
+before -> req -> copy -> edit_up
 ```
 
 Đây là một lý do không đặt database write-heavy vào writable container layer.

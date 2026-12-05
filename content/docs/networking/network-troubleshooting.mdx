@@ -5,17 +5,29 @@ description: "Runbook chẩn đoán Docker network theo DNS, route, socket, fire
 
 Network incident dễ bị kéo dài khi mọi lỗi đều bị gọi là “Docker DNS” hoặc “firewall”. Tách packet path thành lớp và xác định điểm cuối cùng còn hoạt động.
 
-```mermaid
-flowchart TD
-    A[Application request fail] --> B{Tên resolve được?}
-    B -->|Không| C[Network membership, alias, resolver, upstream DNS]
-    B -->|Có| D{Route tới đúng interface/gateway?}
-    D -->|Không| E[Subnet overlap, default gateway, underlay route]
-    D -->|Có| F{TCP/UDP tới socket?}
-    F -->|Không| G[Listen address, publish, firewall, return path]
-    F -->|Có| H{TLS/L7 thành công?}
-    H -->|Không| I[Certificate, protocol, proxy, application]
-    H -->|Có| J[Intermittent: MTU, conntrack, load, endpoint churn]
+```d2 title="Quy trình chẩn đoán lỗi mạng từng tầng từ DNS đến L7"
+direction: down
+
+fail: Application request fail
+q_dns: "Tên resolve được?" {shape: diamond}
+fix_dns: "Network membership, alias,\nresolver, upstream DNS"
+q_route: "Route tới đúng\ninterface / gateway?" {shape: diamond}
+fix_route: "Subnet overlap, default gateway,\nunderlay route"
+q_l4: "TCP / UDP tới socket?" {shape: diamond}
+fix_l4: "Listen address, publish,\nfirewall, return path"
+q_l7: "TLS / L7 thành công?" {shape: diamond}
+fix_l7: "Certificate, protocol,\nproxy, application"
+intermittent: "Intermittent: MTU, conntrack,\nload, endpoint churn"
+
+fail -> q_dns
+q_dns -> fix_dns: Không
+q_dns -> q_route: Có
+q_route -> fix_route: Không
+q_route -> q_l4: Có
+q_l4 -> fix_l4: Không
+q_l4 -> q_l7: Có
+q_l7 -> fix_l7: Không
+q_l7 -> intermittent: Có
 ```
 
 <Callout type="warn" title="Giữ evidence trước khi thay đổi">

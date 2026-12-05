@@ -9,23 +9,36 @@ Docker dùng nhiều từ quen thuộc như “image”, “volume” và “ser
 
 ## Bản đồ quan hệ tối thiểu
 
-```text
-┌────────────────────────────┐
-│ Dockerfile + build context │
-└──────────────┬─────────────┘
-               │ BuildKit / builder
-               ▼
-        ┌─────────────┐      push / pull      ┌─────────────────────┐
-        │    Image    │ ◀───────────────────▶ │ Registry repository │
-        └──────┬──────┘                      └─────────────────────┘
-               │ create / run + runtime configuration
-               ▼
-        ┌─────────────┐
-        │  Container  │
-        └──────┬──────┘
-               ├─ Network / published port
-               ├─ Volume / bind mount
-               └─ Writable layer
+```d2 title="Bản đồ quan hệ giữa Dockerfile, Image, Registry và Container"
+direction: down
+
+src: "Dockerfile + build context"
+
+ship: "" {
+  direction: right
+  style.stroke: transparent
+  style.fill: transparent
+
+  img: Image
+  reg: Registry repository {shape: cylinder}
+
+  img <-> reg: "push / pull"
+}
+
+ctr: Container
+
+attached: "Tài nguyên gắn với container" {
+  direction: right
+  net: "Network /\npublished port"
+  vol: "Volume /\nbind mount"
+  rw: "Writable layer"
+}
+
+src -> ship.img: "BuildKit / builder"
+ship.img -> ctr: "create / run + runtime configuration"
+ctr -> attached.net
+ctr -> attached.vol
+ctr -> attached.rw
 ```
 
 Nếu chỉ nhớ một điều, hãy nhớ: **Dockerfile mô tả build; image là artifact; container là runtime instance; registry phân phối image.**

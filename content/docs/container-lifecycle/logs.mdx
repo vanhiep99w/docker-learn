@@ -13,11 +13,18 @@ Command không tự quét mọi file trong filesystem container. Nếu applicati
 
 ## Data path cần hình dung
 
-```text
-application PID 1
-  ├─ STDOUT ─┐
-  └─ STDERR ─┴─> logging driver ─> local/remote destination
-                                      └─> docker logs (nếu driver/read path hỗ trợ)
+```d2 title="Đường đi dữ liệu log từ STDOUT/STDERR qua logging driver"
+direction: right
+
+pid1: application PID 1
+drv: logging driver
+dest: "local / remote\ndestination" {shape: cylinder}
+cmd: "docker logs\n(nếu driver hỗ trợ đọc lại)"
+
+pid1 -> drv: STDOUT
+pid1 -> drv: STDERR
+drv -> dest
+dest -> cmd {style.stroke-dash: 4}
 ```
 
 Logging behavior phụ thuộc driver và option effective. Kiểm tra trước khi chẩn đoán:

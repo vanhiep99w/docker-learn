@@ -5,17 +5,26 @@ description: "Kết nối Swarm services hoặc standalone container qua nhiều
 
 Overlay driver tạo network phân tán phủ lên underlay giữa nhiều Docker daemon. Docker Swarm quản lý membership và endpoint; data plane thường encapsulate packet bằng VXLAN để đưa traffic tới node chứa destination task.
 
-```mermaid
-flowchart LR
-    subgraph N1[Node 1]
-      A[Task A] --> V1[VXLAN endpoint]
-    end
-    subgraph U[Underlay network]
-      V1 -->|UDP 4789| V2
-    end
-    subgraph N2[Node 2]
-      V2[VXLAN endpoint] --> B[Task B]
-    end
+```d2 title="Đóng gói VXLAN qua underlay network giữa hai node"
+direction: right
+
+n1: Node 1 {
+  direction: right
+  a: Task A
+  v1: VXLAN endpoint
+  a -> v1
+}
+
+underlay: "Underlay network\n(UDP 4789)"
+
+n2: Node 2 {
+  direction: right
+  v2: VXLAN endpoint
+  b: Task B
+  v2 -> b
+}
+
+n1.v1 -> underlay -> n2.v2
 ```
 
 Overlay không phải lựa chọn mặc định cho standalone container trên một host. Mọi participating host phải tham gia cùng swarm, kể cả khi chỉ nối standalone containers.

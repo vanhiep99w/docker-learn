@@ -8,13 +8,20 @@ Trong Compose có hai pipeline dễ bị trộn lẫn:
 1. **Interpolation**: Compose CLI đọc shell/`.env` để tạo application model.
 2. **Container environment**: service `environment`, `env_file`, CLI và image `ENV` tạo biến bên trong container.
 
-```mermaid
-flowchart LR
-    SH[Shell / .env / --env-file] -->|interpolate| M[Compose model]
-    M --> E[service environment / env_file]
-    IMG[Image ENV] --> C[Container environment]
-    CLI[compose run -e] --> C
-    E --> C
+```d2 title="Nguồn biến môi trường đi vào Compose model và container"
+direction: right
+
+shell_env: "Shell / .env /\n--env-file"
+model: Compose model
+svc_env: "service environment /\nenv_file"
+img_env: Image ENV
+cli_env: "compose run -e"
+container_env: Container environment
+
+shell_env -> model: interpolate
+model -> svc_env -> container_env
+img_env -> container_env
+cli_env -> container_env
 ```
 
 Một biến trong host shell hoặc `.env` **không tự xuất hiện trong container**. Compose file phải tham chiếu hoặc chuyển nó vào service.

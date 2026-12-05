@@ -5,15 +5,21 @@ description: "Chẩn đoán quyền storage bằng numeric UID/GID, Unix mode, r
 
 Docker mount không tự dịch username giữa host và container. Trên Linux, kernel quyết định filesystem access từ numeric UID/GID, mode bits, ACL, mount flags, security module và user namespace mapping.
 
-```text
-process UID/GID trong container
-          │
-          ├── user namespace mapping
-          ▼
-UID/GID được kernel dùng trên host filesystem
-          │
-          ├── mode / ACL / mount read-only
-          └── SELinux hoặc LSM policy
+```d2 title="Ánh xạ UID/GID và kiểm tra quyền truy cập trên host filesystem"
+direction: down
+
+c_uid: "process UID / GID trong container"
+h_uid: "UID / GID kernel dùng trên host filesystem"
+
+checks: "Các lớp kiểm tra filesystem" {
+  direction: right
+  mode: "mode / ACL /\nmount read-only"
+  lsm: "SELinux hoặc\nLSM policy"
+}
+
+c_uid -> h_uid: user namespace mapping
+h_uid -> checks.mode
+h_uid -> checks.lsm
 ```
 
 Vì vậy `Permission denied` không nên được “sửa” ngay bằng `chmod 777` hoặc chạy container bằng root.

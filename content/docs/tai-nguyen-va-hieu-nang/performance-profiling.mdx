@@ -7,17 +7,33 @@ Profiling trả lời **thời gian hoặc tài nguyên đang bị tiêu ở đ�
 
 Không bắt đầu bằng tool yêu thích. Bắt đầu bằng symptom, workload tái lập và giả thuyết có thể bác bỏ.
 
-```mermaid
-flowchart LR
-    S[Symptom + SLO] --> R[Reproduce/baseline]
-    R --> L[Chọn layer nghi ngờ]
-    L --> P[Profile thời gian hữu hạn]
-    P --> H[Giả thuyết]
-    H --> C[Thay đổi một biến]
-    C --> B[Benchmark lại]
-    B --> D{Cải thiện SLO?}
-    D -- Không --> L
-    D -- Có --> G[Rollout có guardrail]
+```d2 title="Vòng lặp profiling và benchmark hiệu năng"
+direction: down
+
+observe: "Quan sát và phân tích" {
+  direction: right
+  sym: "Symptom + SLO"
+  repro: "Reproduce / baseline"
+  layer: Chọn layer nghi ngờ
+  prof: "Profile thời gian\nhữu hạn"
+
+  sym -> repro -> layer -> prof
+}
+
+experiment: "Thử nghiệm và kiểm chứng" {
+  direction: right
+  hyp: Giả thuyết
+  chg: Thay đổi một biến
+  bench: Benchmark lại
+  q_slo: "Cải thiện SLO?" {shape: diamond}
+  roll: "Rollout có guardrail"
+
+  hyp -> chg -> bench -> q_slo
+  q_slo -> roll: Có
+}
+
+observe.prof -> experiment.hyp
+experiment.q_slo -> observe.layer: Không
 ```
 
 ## Monitoring, tracing và profiling
@@ -177,22 +193,81 @@ Luôn filter PID/cgroup/time window, ghi overhead và thử trên staging trư�
 
 I/O chậm cần correlation nhiều layer:
 
-```text
-application query/fsync
-  -> filesystem/page cache
-  -> cgroup I/O
-  -> block device hoặc network volume
-  -> storage backend
+```d2 title="Đường đi I/O cần profile từ ứng dụng xuống storage backend"
+direction: down
+
+q: "application query / fsync"
+fs: "filesystem / page cache"
+cg: "cgroup I/O"
+blk: "block device hoặc network volume"
+be: storage backend {shape: cylinder}
+
+q -> fs -> cg -> blk -> be
 ```
 
 Network:
 
-```text
-request span
-  -> DNS/connect/TLS/application wait
-  -> container interface
-  -> bridge/NAT/host firewall
-  -> network path/downstream
+```d2 title="Đường đi mạng cần profile từ request span tới downstream"
+direction: down
+
+span: request span
+wait: "DNS / connect / TLS / application wait"
+nic: container interface
+host: "bridge / NAT / host firewall"
+net: "network path / downstream"
+
+span -> wait -> nic -> host -> net
+```
+
+Minh họa cách phân rã một request chậm theo từng tầng (DNS, kết nối qua bridge/NAT, chờ ứng dụng và truy vấn storage) để chọn đúng profiler thay vì đoán mò:
+
+```span-waterfall
+title: Minh họa phân rã latency một HTTP request trong container
+unit: ms
+provenance:
+  kind: illustrative
+  description: Dữ liệu minh họa giúp phân biệt bottleneck ở tầng mạng, ứng dụng hay storage; không phải trace đo từ hệ thống thật.
+spans:
+  - id: req
+    name: GET /orders/42
+    service: edge-proxy
+    start: 0
+    duration: 185
+    status: ok
+  - id: dns
+    parent: req
+    name: Docker embedded DNS lookup (127.0.0.11)
+    service: netns
+    start: 0
+    duration: 6
+    status: ok
+  - id: tcp-tls
+    parent: req
+    name: TCP connect + bridge/NAT + TLS handshake
+    service: host-net
+    start: 6
+    duration: 18
+    status: ok
+  - id: app-handler
+    parent: req
+    name: Application handler (CPU + serialization)
+    service: orders-api
+    start: 24
+    duration: 158
+    status: ok
+  - id: db-query
+    parent: app-handler
+    name: DB query (chờ cgroup blkio / fsync trên volume)
+    service: postgres
+    start: 38
+    duration: 122
+    status: ok
+    attributes: '{"bottleneck":"storage_io"}'
+annotations:
+  - id: io-hotspot
+    span: db-query
+    title: Nút thắt nằm ở tầng storage I/O
+    description: Khi phần lớn thời gian nằm trong db-query (122 ms / 185 ms), ưu tiên kiểm tra cgroup blkio, page cache và volume backend trước khi tối ưu bridge network.
 ```
 
 Đừng capture full packet payload mặc định. Ưu tiên metadata/counter/headers đã kiểm soát; packet capture có thể chứa credential và PII.

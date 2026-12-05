@@ -5,9 +5,23 @@ description: "Chạy Docker daemon và container trong user namespace của user
 
 Rootless mode chạy cả `dockerd` lẫn container mà không cần daemon có quyền root. Daemon và container nằm trong user namespace của một user thường, giúp giảm tác động nếu daemon hoặc runtime bị khai thác.
 
-```text
-Rootful:  root dockerd ──> container process
-Rootless: user dockerd ──> user namespace ──> container process
+```d2 title="So sánh luồng thực thi giữa Rootful và Rootless Docker"
+direction: down
+
+rootful: "Rootful" {
+  direction: right
+  rd: root dockerd
+  rc: container process
+  rd -> rc
+}
+
+rootless: "Rootless" {
+  direction: right
+  ud: user dockerd
+  uns: user namespace
+  uc: container process
+  ud -> uns -> uc
+}
 ```
 
 Rootless vẫn cần kernel, subordinate UID/GID mapping và một số helper. Nó không biến workload không tin cậy thành an toàn tuyệt đối, không bảo vệ dữ liệu mà user host vốn đọc được và không thay patching, seccomp hay least privilege trong container.

@@ -5,18 +5,31 @@ description: "Chẩn đoán mount sai, dữ liệu biến mất, permission deni
 
 Storage incident dễ trở nên tệ hơn nếu phản xạ đầu tiên là `docker rm`, `docker volume prune`, `chmod -R` hoặc restart liên tục. Hãy capture identity, mount contract và disk state trước khi thay đổi.
 
-```mermaid
-flowchart TD
-    A[Storage symptom] --> B{Container còn tồn tại?}
-    B -->|Có| C[Capture inspect, logs, mountinfo]
-    B -->|Không| D[Inventory volume, host path, backup]
-    C --> E{Đúng source và target?}
-    E -->|Không| F[Sửa deployment/path resolution]
-    E -->|Có| G{RW và permission đúng?}
-    G -->|Không| H[UID/GID, mode, userns, SELinux]
-    G -->|Có| I{Capacity / inode / backend khỏe?}
-    I -->|Không| J[Giải phóng có kiểm soát hoặc mở rộng]
-    I -->|Có| K[Application/filesystem-specific diagnosis]
+```d2 title="Quy trình khoanh vùng sự cố storage trong Docker"
+direction: down
+
+sym: Storage symptom
+q_exists: "Container còn\ntồn tại?" {shape: diamond}
+inspect_c: "Capture inspect, logs,\nmountinfo"
+inv: "Inventory volume,\nhost path, backup"
+q_path: "Đúng source và\ntarget?" {shape: diamond}
+fix_path: "Sửa deployment /\npath resolution"
+q_perm: "RW và permission\nđúng?" {shape: diamond}
+fix_perm: "UID/GID, mode,\nuserns, SELinux"
+q_cap: "Capacity / inode /\nbackend khỏe?" {shape: diamond}
+fix_cap: "Giải phóng có kiểm soát\nhoặc mở rộng"
+app_diag: "Application / filesystem-\nspecific diagnosis"
+
+sym -> q_exists
+q_exists -> inspect_c: Có
+q_exists -> inv: Không
+inspect_c -> q_path
+q_path -> fix_path: Không
+q_path -> q_perm: Có
+q_perm -> fix_perm: Không
+q_perm -> q_cap: Có
+q_cap -> fix_cap: Không
+q_cap -> app_diag: Có
 ```
 
 ## 1. Freeze các thao tác phá hủy evidence
@@ -177,12 +190,16 @@ Mỗi command có scope và data-loss risk khác nhau. Chạy từng lệnh vớ
 
 Chia đường đi I/O thành các lớp:
 
-```text
-application
-  -> container mount
-  -> writable layer / local filesystem / volume plugin
-  -> block or network backend
-  -> device / storage service
+```d2 title="Chuỗi tầng I/O cần kiểm tra khi gặp sự cố chậm hoặc treo"
+direction: down
+
+app: application
+mnt: container mount
+drv: "writable layer / local filesystem / volume plugin"
+be: "block or network backend"
+dev: "device / storage service"
+
+app -> mnt -> drv -> be -> dev
 ```
 
 Kiểm tra:

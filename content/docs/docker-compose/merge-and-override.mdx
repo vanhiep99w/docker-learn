@@ -103,28 +103,32 @@ Final target `/var/lib/app` dùng bind mount override, không giữ cả hai.
 
 ## `!reset`: xóa value kế thừa
 
-Base publish port và bind code:
+So sánh base file (mở port local, bind source và bật `DEBUG`) với production override dùng `!reset` để gỡ bỏ các giá trị kế thừa từ dev:
 
-```yaml
-services:
-  api:
-    ports:
-      - "127.0.0.1:8080:8080"
-    volumes:
-      - .:/app
-    environment:
-      DEBUG: "true"
-```
-
-Production override:
-
-```yaml
-services:
-  api:
-    ports: !reset []
-    volumes: !reset []
-    environment:
-      DEBUG: !reset null
+```code-diff
+title: Dùng !reset trong production override để gỡ giá trị dev
+language: yaml
+view: split
+before:
+  label: compose.yaml (base)
+  code: |-
+    services:
+      api:
+        ports:
+          - "127.0.0.1:8080:8080"
+        volumes:
+          - .:/app
+        environment:
+          DEBUG: "true"
+after:
+  label: compose.production.yaml (override)
+  code: |-
+    services:
+      api:
+        ports: !reset []
+        volumes: !reset []
+        environment:
+          DEBUG: !reset null
 ```
 
 `!reset` đưa field về default/null. Đây là custom YAML tag Compose; generic YAML tool có thể không hiểu.

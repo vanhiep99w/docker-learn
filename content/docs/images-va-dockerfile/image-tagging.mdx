@@ -162,9 +162,17 @@ Một số deployment system lưu cả human-readable tag metadata và digest-re
 
 Trước manifest list, image thường dùng suffix `-amd64`, `-arm64`. Multi-platform index cho phép một tag chung:
 
-```text
-api:1.4.2 -> index -> linux/amd64 manifest
-                     -> linux/arm64 manifest
+```d2 title="Tag trỏ tới multi-platform index và các manifest kiến trúc"
+direction: right
+
+tag: "api:1.4.2"
+oci_idx: OCI index
+amd64: "linux/amd64 manifest"
+arm64: "linux/arm64 manifest"
+
+tag -> oci_idx
+oci_idx -> amd64
+oci_idx -> arm64
 ```
 
 Giữ platform suffix chỉ khi consumer/tooling cũ cần hoặc khi artifact khác chức năng. Nếu dùng cả hai, document tag nào là index và tag nào là platform-specific để tránh deploy nhầm.

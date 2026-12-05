@@ -5,10 +5,19 @@ description: "Tách dependency, test, compile và runtime thành nhiều stage �
 
 Multi-stage build dùng nhiều `FROM` trong một Dockerfile. Mỗi `FROM` bắt đầu stage riêng; stage sau chỉ copy artifact cần thiết từ stage trước. Compiler, source, package cache và credential mount có thể bị loại khỏi final runtime image mà không cần script build ngoài để lắp ghép filesystem thủ công.
 
-```text
-source -> deps -> test -> build -> runtime image
-                         |
-                         +-> debug image
+```d2 title="Đồ thị multi-stage build tách runtime image và debug image"
+direction: right
+
+src: source
+deps: deps
+tst: test
+bld: build
+rt: runtime image
+dbg: debug image
+
+src -> deps -> tst -> bld
+bld -> rt
+bld -> dbg
 ```
 
 Lợi ích chính không chỉ là giảm MB. Final image có ít executable/dependency hơn, runtime contract rõ hơn và supply-chain inventory gần với thứ thực sự deploy.

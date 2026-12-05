@@ -5,17 +5,19 @@ description: "Triển khai pull-through cache cho Docker Hub, cấu hình Docker
 
 Registry mirror theo mô hình **pull-through cache** đứng giữa Docker daemon và upstream registry. Lần pull đầu, mirror lấy content từ upstream rồi lưu local; lần sau có thể phục vụ blob đã cache, giảm bandwidth và latency cho nhiều node dùng chung.
 
-```mermaid
-sequenceDiagram
-    participant N as Docker node
-    participant M as Registry mirror
-    participant H as Docker Hub
-    N->>M: Pull alpine:3.23
-    M->>H: Resolve tag + fetch missing blobs
-    H-->>M: Manifest/blobs
-    M-->>N: Manifest/blobs
-    N->>M: Pull lại
-    M-->>N: Serve cached blobs, revalidate tag khi cần
+```d2 title="Luồng pull-through cache qua Registry mirror"
+shape: sequence_diagram
+
+n: Docker node
+m: Registry mirror
+h: Docker Hub
+
+n -> m: "Pull alpine:3.23"
+m -> h: "Resolve tag + fetch missing blobs"
+h -> m: "Manifest / blobs" {style.stroke-dash: 4}
+m -> n: "Manifest / blobs" {style.stroke-dash: 4}
+n -> m: Pull lại
+m -> n: "Serve cached blobs, revalidate tag khi cần" {style.stroke-dash: 4}
 ```
 
 Mirror không phải local daemon image cache: nhiều node có thể dùng chung mirror và mirror có lifecycle/storage riêng.

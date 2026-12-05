@@ -7,16 +7,32 @@ Container không tự có CPU, memory hay I/O quota chỉ vì đã được các
 
 Phần này chuyển từ cơ chế cgroup đã trình bày ở [Control groups](/docs/nen-tang-container/control-groups/) sang công việc vận hành: chọn limit, xác minh effective configuration, phát hiện throttling/OOM và tối ưu dựa trên measurement.
 
-```mermaid
-flowchart LR
-    W[Workload và SLO] --> M[Đo baseline/peak]
-    M --> B[Chọn budget]
-    B --> E[Engine + cgroup enforce]
-    E --> O[Metrics và events]
-    O --> T[Load test dưới contention]
-    T --> D{Đạt SLO?}
-    D -- Không --> M
-    D -- Có --> R[Rollout và theo dõi]
+```d2 title="Vòng lặp thiết lập budget tài nguyên và kiểm chứng SLO"
+direction: down
+
+plan: "Thiết kế và áp budget" {
+  direction: right
+  wl: Workload và SLO
+  base: "Đo baseline / peak"
+  budget: Chọn budget
+  enforce: "Engine + cgroup\nenforce"
+
+  wl -> base -> budget -> enforce
+}
+
+verify: "Kiểm chứng và vận hành" {
+  direction: right
+  metrics: Metrics và events
+  load: "Load test dưới\ncontention"
+  q_slo: "Đạt SLO?" {shape: diamond}
+  rollout: "Rollout và theo dõi"
+
+  metrics -> load -> q_slo
+  q_slo -> rollout: Có
+}
+
+plan.enforce -> verify.metrics
+verify.q_slo -> plan.base: Không
 ```
 
 ## Bốn loại control không được nhầm lẫn

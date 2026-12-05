@@ -19,12 +19,44 @@ Nội dung `/root/.npm` tồn tại trong cache của builder, nhưng mount khô
 | Cache mount | Mount có cùng identity trên builder | Directory mutable tích lũy | Command vẫn chạy nhưng tái dùng file đã tải/build |
 | External cache | Import record/layer từ backend | Cache metadata và blob đã export | Builder khác có thể nhận regular cache hit |
 
-Cache mount bổ sung, không thay layer ordering. Vẫn nên copy lockfile trước source:
+Cache mount bổ sung, không thay layer ordering. Xem từng bước phối hợp giữa `COPY` lockfile, `--mount=type=cache` và `COPY . .`:
 
-```dockerfile
-COPY package.json package-lock.json ./
-RUN --mount=type=cache,target=/root/.npm npm ci
-COPY . .
+```code-walkthrough
+title: Phối hợp layer ordering với BuildKit cache mount
+language: dockerfile
+snapshots:
+  - id: dockerfile
+    title: Dockerfile
+    code: |-
+      # syntax=docker/dockerfile:1
+      FROM node:24-alpine AS build
+      WORKDIR /app
+      COPY package.json package-lock.json ./
+      RUN --mount=type=cache,id=npm-cache,target=/root/.npm,sharing=locked \
+          npm ci
+      COPY . .
+      RUN npm run build
+steps:
+  - id: syntax
+    snapshot: dockerfile
+    title: Khai báo frontend Dockerfile hiện đại
+    description: Dòng syntax đảm bảo BuildKit dùng frontend hỗ trợ --mount=type=cache đầy đủ.
+    ranges: [[1, 3]]
+  - id: lockfile
+    snapshot: dockerfile
+    title: Copy manifest và lockfile trước source
+    description: Nếu chỉ source đổi, bước COPY này giữ nguyên checksum nên regular layer cache cho npm ci vẫn hit.
+    ranges: [[4, 4]]
+  - id: cache-mount
+    snapshot: dockerfile
+    title: Mount thư mục cache tạm của builder
+    description: Khi lockfile đổi và npm ci phải chạy lại, /root/.npm giữ sẵn tarball từ các build trước mà không commit dữ liệu cache vào image layer. sharing=locked tránh xung đột ghi đồng thời.
+    ranges: [[5, 6]]
+  - id: source-build
+    snapshot: dockerfile
+    title: Copy source và biên dịch sau cùng
+    description: Phần thay đổi thường xuyên nhất nằm ở cuối để không làm mất cache của các bước cài dependency phía trên.
+    ranges: [[7, 8]]
 ```
 
 Nếu source đổi, step `npm ci` có thể vẫn hit regular cache. Nếu lockfile đổi, step chạy lại nhưng npm cache giúp giảm download.
